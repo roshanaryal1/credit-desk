@@ -28,10 +28,12 @@ Run `npm run db:migrate` and authorized `npm run seed` jobs with the role that
 owns the public tables. Supply its `DATABASE_URL` only to the operator job.
 The seed temporarily disables each named truncate trigger in the same
 transaction as the reset. PostgreSQL requires ownership to alter these
-triggers and rolls back the changes if the transaction fails.
+triggers and rolls back the changes if the transaction fails. If the reset
+cannot immediately lock its tables, retry after database activity has cleared.
 
 After migration, use psql 15 or later to connect to the database as its owner.
-Create a fresh login with SQL so it receives ordinary PostgreSQL privileges.
+On a database branch where the runtime role is absent, create it with SQL so
+it receives ordinary PostgreSQL privileges.
 Neon grants elevated `neon_superuser` membership to roles created in its
 Console by default. Keep the runtime role outside the owner and admin roles.
 [Neon role management](https://neon.com/docs/manage/roles)
@@ -54,12 +56,39 @@ findings and ingestion domain primitives, which currently have script or
 test callers. The current schema uses application-generated IDs and requires
 no sequence grants.
 
-Set Vercel's `DATABASE_URL` to the connection string for `credit_desk_app`
-on each deployment's branch and redeploy. For an existing owner-connected
+Set the Vercel Production `DATABASE_URL` to the production branch's
+`credit_desk_app` connection string and redeploy. For an existing owner-connected
 deployment, remove the owner credential from the runtime environment, rotate
 the owner's password in Neon and update the operator secret. Reserve
 `TRUNCATE`, trigger management and schema changes for the owner. Review grants
 when a migration adds a table or an application feature adds a write path.
+
+### Preview database credentials
+
+Neon clones the parent branch's roles. A clone from an unprotected parent
+inherits their passwords by default. Give each preview a freshly generated
+`credit_desk_app` password.
+[Neon branch passwords](https://neon.com/docs/guides/protected-branches#new-passwords-generated-for-postgres-roles-on-child-branches)
+
+1. Set `CREDIT_DESK_APP_PASSWORD` in the operator environment to the unique
+   preview password. From the repository root, start psql as the table owner
+   on the preview branch's direct Neon endpoint. Use `\conninfo` to confirm
+   the hostname matches that preview in Neon before changing the role.
+2. If the role exists, run the following in psql to rotate its password and
+   reapply the grants. If the role is absent, use the fresh-role SQL block above.
+
+   ```sql
+   \set ON_ERROR_STOP on
+   \getenv app_password CREDIT_DESK_APP_PASSWORD
+   ALTER ROLE credit_desk_app WITH PASSWORD :'app_password';
+   \i scripts/db/runtime-grants.sql
+   ```
+
+3. After password setup and grants both succeed, set `DATABASE_URL` in
+   Vercel's Preview environment for the matching Git branch. Use the preview
+   Neon endpoint, the `credit_desk_app` login and its new password. Redeploy
+   that Git branch to apply the new value.
+   [Vercel branch-specific environment variables](https://vercel.com/docs/environment-variables/manage-across-environments#5-add-branch-specific-variables)
 
 ## 2. Environment variables (Production)
 

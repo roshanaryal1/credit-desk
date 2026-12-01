@@ -54,12 +54,7 @@ export async function writeDataset(db: SeedWriter, ds: Dataset): Promise<void> {
  * Replace all demo data as one transaction. A failed insert or aborted seed
  * rolls back the TRUNCATE, keeping the previous dataset intact.
  */
-const IDENTITY_TABLES = new Set([
-  "users",
-  "user_roles",
-  "user_client_grants",
-  "auth_sessions",
-]);
+const IDENTITY_TABLES = new Set(["users", "user_roles", "auth_sessions"]);
 
 const IDENTITY_AUDIT_ACTIONS = [
   "SIGN_IN",
@@ -76,13 +71,28 @@ export async function replaceDataset(
   force = false,
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    // Owner-only DDL. The locks also prevent concurrent decision inserts
-    // between the live count and reset. An abort restores the trigger state.
-    for (const table of t.APPEND_ONLY_TABLES) {
-      await tx.execute(
-        sql`ALTER TABLE public.${sql.identifier(table)} DISABLE TRIGGER reject_truncate`,
-      );
-    }
+    // The live count needs a fresh snapshot after the catalog read and locks.
+    await tx.execute(sql`set transaction isolation level read committed`);
+    const tables = await tx.execute<{ tablename: string }>(
+      sql`select tablename from pg_tables where schemaname = 'public' and tablename not like '__drizzle%' order by tablename`,
+    );
+    // Client grants reference clients, so include them in the reset and restore
+    // the grants for surviving clients below. Other identity tables stay intact.
+    const targets = sql.join(
+      tables.rows
+        .filter((row) => !IDENTITY_TABLES.has(row.tablename))
+        .map((row) => sql`public.${sql.identifier(row.tablename)}`),
+      sql`, `,
+    );
+    // Restoring grants takes foreign-key locks on users. Block row lockers
+    // such as sign-in before taking the audit lock they can also need.
+    await tx.execute(sql`LOCK TABLE public.users IN EXCLUSIVE MODE NOWAIT`);
+    // Acquire the final locks before the live count or any trigger changes.
+    // NOWAIT aborts the reset if a submission or another operation owns a lock.
+    await tx.execute(
+      sql`LOCK TABLE ${targets} IN ACCESS EXCLUSIVE MODE NOWAIT`,
+    );
+
     const live = await liveDecisionCount(tx);
     if (live > 0 && !force) {
       throw new Error(
@@ -90,25 +100,20 @@ export async function replaceDataset(
       );
     }
 
-    const tables = await tx.execute<{ tablename: string }>(
-      sql`select tablename from pg_tables where schemaname = 'public' and tablename not like '__drizzle%'`,
-    );
-    // Escape identifiers returned by PostgreSQL; never interpolate CLI input.
-    // Identity state (#109) is not portfolio data and survives a reseed.
-    const names = tables.rows
-      .filter((row) => !IDENTITY_TABLES.has(row.tablename))
-      .map((row) => `public."${row.tablename.replaceAll('"', '""')}"`)
-      .join(", ");
-    // Client grants reference clients, so the cascade would clear them; keep
-    // them and restore those whose client still exists after the reseed.
+    for (const table of t.APPEND_ONLY_TABLES) {
+      await tx.execute(
+        sql`ALTER TABLE public.${sql.identifier(table)} DISABLE TRIGGER reject_truncate`,
+      );
+    }
     const grants = await tx.select().from(t.userClientGrants);
     // Identity audit history belongs to the retained accounts.
     const identityAudit = await tx
       .select()
       .from(t.auditEvents)
       .where(inArray(t.auditEvents.action, IDENTITY_AUDIT_ACTIONS));
-    // TRUNCATE and every insert are committed together or not at all.
-    if (names) await tx.execute(sql.raw(`TRUNCATE ${names} CASCADE`));
+    // Restrict the reset to the locked set. Trigger changes, truncation and
+    // inserts roll back together on failure.
+    await tx.execute(sql`TRUNCATE ${targets} RESTRICT`);
     for (const table of t.APPEND_ONLY_TABLES) {
       await tx.execute(
         sql`ALTER TABLE public.${sql.identifier(table)} ENABLE TRIGGER reject_truncate`,

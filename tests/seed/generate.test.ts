@@ -1,4 +1,5 @@
 import { count, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
 
 import { addDays, daysBetween } from "@/lib/dates";
@@ -197,7 +198,39 @@ describe("synthetic data generator", () => {
     ).rejects.toMatchObject(appendOnly);
     expect(await db.select().from(t.decisions)).toEqual([decision]);
 
-    await replaceDataset(db, dev, true);
+    const queries: string[] = [];
+    const recordingDb = drizzle({
+      client: db.$client,
+      schema: t,
+      logger: {
+        logQuery(query) {
+          queries.push(query);
+        },
+      },
+    });
+    await replaceDataset(recordingDb, dev, true);
+    const usersLockIndex = queries.indexOf(
+      "LOCK TABLE public.users IN EXCLUSIVE MODE NOWAIT",
+    );
+    expect(usersLockIndex).toBeGreaterThanOrEqual(0);
+    const liveCountIndex = queries.findIndex((query) =>
+      query.startsWith('select count(*) from "decisions"'),
+    );
+    const disableIndex = queries.findIndex((query) =>
+      query.includes("DISABLE TRIGGER reject_truncate"),
+    );
+    const truncate = queries.find((query) => query.startsWith("TRUNCATE "));
+    const targets = /^TRUNCATE (.+) RESTRICT$/.exec(truncate ?? "")?.[1];
+    expect(targets).toContain('public."decisions"');
+    expect(targets).toContain('public."user_client_grants"');
+    expect(targets).not.toContain('public."users"');
+    const lockIndex = queries.indexOf(
+      `LOCK TABLE ${targets} IN ACCESS EXCLUSIVE MODE NOWAIT`,
+    );
+    expect(queries).toContain("set transaction isolation level read committed");
+    expect(usersLockIndex).toBeLessThan(lockIndex);
+    expect(lockIndex).toBeLessThan(liveCountIndex);
+    expect(liveCountIndex).toBeLessThan(disableIndex);
     expect(await db.select().from(t.decisions)).toEqual([]);
     await expect(
       db.execute(sql`TRUNCATE public.decisions CASCADE`),
