@@ -199,16 +199,24 @@ How to read these numbers: labels and checks both encode the specification, so
 perfect scores show the code implements the rules as written. They do not show
 the rules catch real fraud. When an explanation is generated, the validator
 confirms that each cited record was returned by a tool in that run and that the
-amounts and ISO dates it recognises match those records. A stored legacy
-explanation without captured tool output is rechecked against records fetched
-again through today's tools, scoped to its original date; that corroborates its
-citations but cannot confirm what the original run returned. Figures in other
-forms, such as `999,999.00 NZD`, amounts in words and non-ISO dates, pass
-unchecked (see [Limitations](#limitations)), so a pass is not proof that every
-figure is grounded. The amount and date faithfulness metric is the share of
-schema-valid final outputs with no recorded amount or date mismatch against
-their cited records; an output rejected for an invalid or non-NZD amount still
-counts as faithful. None of these numbers show the reasoning is right.
+amounts and ISO dates it recognises match those records. Other forms, such as
+`999,999.00 NZD`, amounts in words and non-ISO dates, can pass unchecked (see
+[Limitations](#limitations)).
+
+When a legacy explanation without captured tool output is considered for
+current review, the app rechecks it using today's tools, scoped to its original
+review date. This can corroborate citations using reconstructed evidence.
+Replay uses the frozen snapshot, agreement uses the stored validation status,
+and evaluation uses the recorded errors.
+
+The published headline amount and date faithfulness score uses the latest
+stored run per subject for export prompt `2026-10-23.4` and check config
+`2026-10-23.1`. The denominator includes only runs that ended without an error
+and had a schema-valid final output. The score is the share of those outputs
+with no recorded amount or date mismatch against their cited records. Invalid
+or non-NZD amounts can fail validation and still count as faithful if the
+output has no recorded mismatch. The score measures recorded mismatches, so
+assessing the reasoning still requires review.
 
 ## Limitations
 

@@ -17,11 +17,11 @@ const LAYERS = [
   },
   {
     name: "Analyst",
-    body: "Decides. In shadow mode the server withholds the agent's view from the analyst until the invoice has a decision, and records an exposure whenever it delivers that view.",
+    body: "Decides. In shadow mode the server withholds the agent's view from the analyst until the invoice has a decision. When invoice review serves a validated explanation, it records the first such exposure for that session and invoice.",
   },
   {
     name: "Snapshot",
-    body: "Saves the decision with its findings, evidence and the agent's explanation as canonical JSON with a SHA-256 checksum. Replay shows that saved record rather than recreating the analyst's screen: it can include agent output withheld in shadow mode, and legacy explanations carry reconstructed evidence, not an original tool transcript. Each snapshot records the previous one's checksum, but that link is not yet covered by the hash, so it does not stop someone with database access from rewriting history.",
+    body: "Saves the decision with its findings, evidence and any validated explanation available at decision time as canonical JSON with a SHA-256 checksum. Replay shows that saved record rather than recreating the analyst's screen: it can include agent output withheld in shadow mode, and legacy explanations carry reconstructed evidence, not an original tool transcript. Each snapshot records the previous one's checksum, but that link is not yet covered by the hash, so it does not stop someone with database access from rewriting history.",
   },
 ];
 
@@ -46,9 +46,10 @@ export default function AboutPage() {
         <p className="max-w-prose text-sm leading-relaxed">
           Rules detect, the model explains, a validator checks the model, and a
           person decides. The agent never approves, funds or changes anything.
-          Shadow mode measures how often the agent agrees with decisions made in
-          sessions with no recorded exposure to its output, and every decision
-          saves a checksummed record that the Trust Panel can replay.
+          The Trust Panel measures agreement on eligible shadow-mode decisions,
+          where the deciding session had no recorded exposure to that
+          invoice&apos;s agent output before deciding. It can replay the
+          checksummed record saved with every decision.
         </p>
       </Section>
 

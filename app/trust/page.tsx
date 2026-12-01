@@ -28,7 +28,7 @@ export default function TrustPage({ searchParams }: PageProps<"/trust">) {
     <>
       <PageHeader
         title="Trust Panel"
-        description="How often the agent agrees with eligible shadow-mode decisions: first decisions on flagged invoices with a validated explanation, where the deciding session had no recorded exposure to that output before deciding. A measurement for people to discuss, not a switch to automate."
+        description="How often the agent agrees with eligible shadow-mode decisions. Eligibility requires a first decision on a flagged invoice with a validated explanation and no recorded exposure to that invoice's agent output in the deciding session before the decision. The rate is for discussion."
       />
       <TrustTabs current="/trust" />
       <Suspense fallback={<Loading label="Calculating agreement..." />}>
