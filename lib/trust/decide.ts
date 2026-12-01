@@ -140,7 +140,8 @@ export async function saveDecision(
       });
       // Read the head inside the chain lock and hash it into this snapshot's
       // digest, so rewriting the previous snapshot breaks this one (#233).
-      const prevSha256 = await chainHead(tx);
+      const head = await chainHead(tx);
+      const prevSha256 = head?.sha256 ?? null;
       const { text, sha256 } = hashSnapshot(snapshot, prevSha256);
       await tx.insert(t.decisionSnapshots).values({
         decisionId: id,
@@ -148,8 +149,8 @@ export async function saveDecision(
         sha256,
         prevSha256,
         schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-        // Wall-clock time inside the lock keeps chain order and insertion order equal.
-        createdAt: sql`clock_timestamp()`,
+        // Keep insertion order even if the database clock repeats or moves back.
+        createdAt: sql`greatest(clock_timestamp(), ${head?.createdAt ?? null}::timestamptz + interval '1 microsecond')`,
       });
       await tx.insert(t.auditEvents).values({
         id: `aud_${id}`,

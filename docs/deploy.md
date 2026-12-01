@@ -59,6 +59,12 @@ and decision history, then checked for row equality. Do not reseed it during a
 routine deployment. Run `npm run demo:preflight -- --target=production` with the
 explicit target connection provided through the approved secret mechanism.
 
+For the snapshot v5 rollout on an existing database, follow the
+[production cutover procedure](adr/0020-snapshot-digest-covers-previous-hash.md#production-cutover).
+With decision writers drained and the duplicate-predecessor preflight clear,
+run `npm run db:migrate` against the approved target before deploying v5 writers.
+Keep submissions paused until v5-capable instances are serving traffic.
+
 The commands below are for a **new, empty, fictional-only database** after
 explicit migration and seed authorization. `seed` replaces data. Keep the
 target connection out of `.env.local` and command history:

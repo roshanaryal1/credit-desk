@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gt, lt, or } from "drizzle-orm";
+import { asc, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
@@ -27,8 +28,19 @@ export function snapshotDigest(
   canonical: string,
   schemaVersion: number = SNAPSHOT_SCHEMA_VERSION,
 ): string {
-  if (schemaVersion < LINKED_DIGEST_VERSION) return sha256(canonical);
-  return sha256(`v${LINKED_DIGEST_VERSION}\n${prevSha256 ?? ""}\n${canonical}`);
+  if (prevSha256 !== null && !/^[0-9a-f]{64}$/.test(prevSha256))
+    throw new Error("Invalid snapshot predecessor hash");
+  switch (schemaVersion) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+      return sha256(canonical);
+    case LINKED_DIGEST_VERSION:
+      return sha256(`v5\n${prevSha256 ?? ""}\n${canonical}`);
+    default:
+      throw new Error("Unsupported snapshot schema version");
+  }
 }
 
 export interface SnapshotInput {
@@ -103,14 +115,17 @@ export function buildSnapshot(state: ReviewedState, input: SnapshotInput) {
 /** The previous snapshot in the chain, ordered by insertion. */
 export async function chainHead(db: Pick<Db, "select">) {
   const [row] = await db
-    .select({ sha256: t.decisionSnapshots.sha256 })
+    .select({
+      sha256: t.decisionSnapshots.sha256,
+      createdAt: sql<string>`${t.decisionSnapshots.createdAt}::text`,
+    })
     .from(t.decisionSnapshots)
     .orderBy(
       desc(t.decisionSnapshots.createdAt),
       desc(t.decisionSnapshots.decisionId),
     )
     .limit(1);
-  return row?.sha256 ?? null;
+  return row;
 }
 
 export interface VerifyResult {
@@ -118,40 +133,97 @@ export interface VerifyResult {
   chainMatches: boolean;
 }
 
+// A Date would truncate the microseconds used by the database's ordering.
+const snapshots = t.decisionSnapshots;
+const verificationColumns = {
+  ...getTableColumns(snapshots),
+  createdAt: sql<string>`${snapshots.createdAt}::text`,
+};
+type SnapshotRow = typeof snapshots.$inferSelect;
+type ChainRow = Omit<SnapshotRow, "createdAt"> & {
+  createdAt: string;
+};
+const chainOrder = sql`(${snapshots.createdAt}, ${snapshots.decisionId})`;
+function position(row: ChainRow) {
+  return sql`(${row.createdAt}::timestamptz, ${row.decisionId}::text)`;
+}
+
+function checksumMatches(row: Omit<SnapshotRow, "createdAt">): boolean {
+  try {
+    if (
+      snapshotDigest(row.prevSha256, row.canonicalJson, row.schemaVersion) !==
+      row.sha256
+    )
+      return false;
+    const frozen = JSON.parse(row.canonicalJson);
+    return (
+      frozen?.schemaVersion === row.schemaVersion &&
+      frozen?.decision?.id === row.decisionId
+    );
+  } catch {
+    // Malformed stored data is an integrity failure.
+    return false;
+  }
+}
+
+function linkMatches(
+  row: Pick<SnapshotRow, "prevSha256" | "schemaVersion">,
+  previous: Pick<SnapshotRow, "sha256" | "schemaVersion"> | null | undefined,
+): boolean {
+  return (
+    row.prevSha256 === (previous?.sha256 ?? null) &&
+    !(
+      previous?.schemaVersion === LINKED_DIGEST_VERSION &&
+      row.schemaVersion < LINKED_DIGEST_VERSION
+    )
+  );
+}
+
 /** Recomputes the hash of a stored snapshot and checks its link to the previous one. */
 export async function verifySnapshot(
   db: Pick<Db, "select">,
   decisionId: string,
 ): Promise<VerifyResult | null> {
-  const [snap] = await db
-    .select()
-    .from(t.decisionSnapshots)
-    .where(eq(t.decisionSnapshots.decisionId, decisionId));
-  if (!snap) return null;
-  const checksumMatches =
-    snapshotDigest(snap.prevSha256, snap.canonicalJson, snap.schemaVersion) ===
-    snap.sha256;
-  // The link must name the snapshot inserted immediately before this one;
-  // null is only valid for the first snapshot in the chain.
-  const [prev] = await db
-    .select({ sha256: t.decisionSnapshots.sha256 })
-    .from(t.decisionSnapshots)
+  return (await readVerifiedSnapshot(db, decisionId))?.verification ?? null;
+}
+
+/** Read the replay bytes and their predecessor in one MVCC snapshot. */
+export async function readVerifiedSnapshot(
+  db: Pick<Db, "select">,
+  decisionId: string,
+) {
+  const candidate = alias(snapshots, "candidate");
+  const previous = db
+    .select({
+      sha256: candidate.sha256,
+      schemaVersion: candidate.schemaVersion,
+    })
+    .from(candidate)
     .where(
-      or(
-        lt(t.decisionSnapshots.createdAt, snap.createdAt),
-        and(
-          eq(t.decisionSnapshots.createdAt, snap.createdAt),
-          lt(t.decisionSnapshots.decisionId, snap.decisionId),
-        ),
-      ),
+      sql`(${candidate.createdAt}, ${candidate.decisionId}) < ${chainOrder}`,
     )
-    .orderBy(
-      desc(t.decisionSnapshots.createdAt),
-      desc(t.decisionSnapshots.decisionId),
-    )
-    .limit(1);
-  const chainMatches = (prev?.sha256 ?? null) === snap.prevSha256;
-  return { checksumMatches, chainMatches };
+    .orderBy(desc(candidate.createdAt), desc(candidate.decisionId))
+    .limit(1)
+    .as("previous");
+  const [row] = await db
+    .select({
+      snap: snapshots,
+      previous: {
+        sha256: previous.sha256,
+        schemaVersion: previous.schemaVersion,
+      },
+    })
+    .from(snapshots)
+    .leftJoinLateral(previous, sql`true`)
+    .where(eq(snapshots.decisionId, decisionId));
+  if (!row) return null;
+  return {
+    snap: row.snap,
+    verification: {
+      checksumMatches: checksumMatches(row.snap),
+      chainMatches: linkMatches(row.snap, row.previous),
+    },
+  };
 }
 
 /** Canonical JSON of a new snapshot and its v5 digest, linked to `prevSha256`. */
@@ -174,60 +246,46 @@ export interface ChainResult {
 
 const CHAIN_PAGE = 500;
 
-type SnapshotRow = typeof t.decisionSnapshots.$inferSelect;
-
 /**
  * Walks every snapshot in insertion order and checks each digest and each link.
  * Pages by (created_at, decision_id) so memory stays bounded as history grows.
  */
 export async function verifyChain(
-  db: Pick<Db, "select">,
+  db: Pick<Db, "transaction">,
 ): Promise<ChainResult> {
-  let previous: string | null = null;
-  let cursor: { createdAt: Date; decisionId: string } | null = null;
+  return db.transaction(walkChain, {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function walkChain(db: Pick<Db, "select">): Promise<ChainResult> {
+  let previous: ChainRow | undefined;
   let checked = 0;
   for (;;) {
-    const page: SnapshotRow[] = await db
-      .select()
-      .from(t.decisionSnapshots)
-      .where(
-        cursor
-          ? or(
-              gt(t.decisionSnapshots.createdAt, cursor.createdAt),
-              and(
-                eq(t.decisionSnapshots.createdAt, cursor.createdAt),
-                gt(t.decisionSnapshots.decisionId, cursor.decisionId),
-              ),
-            )
-          : undefined,
-      )
-      .orderBy(
-        asc(t.decisionSnapshots.createdAt),
-        asc(t.decisionSnapshots.decisionId),
-      )
+    const page: ChainRow[] = await db
+      .select(verificationColumns)
+      .from(snapshots)
+      .where(previous ? sql`${chainOrder} > ${position(previous)}` : undefined)
+      .orderBy(asc(snapshots.createdAt), asc(snapshots.decisionId))
       .limit(CHAIN_PAGE);
     for (const row of page) {
-      checked += 1;
-      if (row.prevSha256 !== previous)
+      checked++;
+      if (!linkMatches(row, previous))
         return {
           ok: false,
           checked,
           firstBreak: { decisionId: row.decisionId, reason: "LINK" },
         };
-      if (
-        snapshotDigest(row.prevSha256, row.canonicalJson, row.schemaVersion) !==
-        row.sha256
-      )
+      if (!checksumMatches(row))
         return {
           ok: false,
           checked,
           firstBreak: { decisionId: row.decisionId, reason: "CHECKSUM" },
         };
-      previous = row.sha256;
+      previous = row;
     }
     if (page.length < CHAIN_PAGE)
       return { ok: true, checked, firstBreak: null };
-    const last: SnapshotRow = page[page.length - 1]!;
-    cursor = { createdAt: last.createdAt, decisionId: last.decisionId };
   }
 }

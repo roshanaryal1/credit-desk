@@ -13,11 +13,12 @@ function retryable(error: unknown): boolean {
       cause?: unknown;
     };
     if (failure.code === "40001" || failure.code === "40P01") return true;
-    // A competing identical submission can commit after this transaction's MVCC
-    // snapshot but before the chain lock is acquired. Retry to discover its key.
+    // A lock waiter can see a stale head or miss a competing submission's key.
+    // Restart the whole transaction to read the committed winner.
     if (
       failure.code === "23505" &&
       [
+        "decision_snapshots_prev_sha256_uq",
         "decisions_pkey",
         "decisions_idempotency_uq",
         "exposures_session_invoice_uq",
