@@ -341,6 +341,20 @@ describe("saving a decision", () => {
     ["eight spaces", " ".repeat(8)],
     ["four characters padded with spaces", "  abcd  "],
     ["zero-width spaces only", "\u200B".repeat(5)],
+    ["Unicode whitespace only", "\u0085\u00A0\u2007\u202F\u3000"],
+    ["Braille blanks only", "\u2800".repeat(5)],
+    ["Hangul choseong fillers only", "\u115F".repeat(5)],
+    ["Hangul jungseong fillers only", "\u1160".repeat(5)],
+    ["Hangul fillers only", "\u3164".repeat(5)],
+    ["halfwidth Hangul fillers only", "\uFFA0".repeat(5)],
+    ["Egyptian full blanks only", "\u{13441}".repeat(5)],
+    ["Egyptian half blanks only", "\u{13442}".repeat(5)],
+    ["musical null noteheads only", "\u{1D159}".repeat(5)],
+    ["Khitan small script fillers only", "\u{16FE4}".repeat(5)],
+    ["object replacement anchors only", "\uFFFC".repeat(5)],
+    ["private-use and unassigned code points only", "\uE000\u0378".repeat(3)],
+    ["four visible characters and a combining mark", "a\u0301bcd"],
+    ["four visible characters and a Braille blank", "a🙂\u2800cd"],
     [
       "four characters padded with invisible code points",
       "a\u034Fb\uFFF9c\u0007d",
@@ -401,7 +415,8 @@ describe("saving a decision", () => {
     const withHigh = (await reviewState(db, invoiceId)).version;
     expect(withHigh).not.toBe(beforeHigh);
     const before = await historyCounts();
-    const reason = "Ledger correction confirmed";
+    // Exactly five visible characters, with a decomposed accent and a blank.
+    const reason = "e\u0301\u2800한🙂\u2801!";
     for (const staleReason of ["", reason]) {
       expect(await approve(beforeHigh, staleReason)).toMatchObject({
         ok: false,
