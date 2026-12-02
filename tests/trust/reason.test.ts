@@ -21,7 +21,16 @@ it.each([
     false,
   ],
   ["five visible letters with a joiner", "ab\u200D cde", true],
+  ["four visible letters with a joiner", "ab\u200Dcd", false],
   ["five supplementary code points", "\u{1F600}".repeat(5), true],
+  ["four flags of two code points each", "\u{1F1F3}\u{1F1FF}".repeat(4), false],
+  ["five flags of two code points each", "\u{1F1F3}\u{1F1FF}".repeat(5), true],
+  [
+    "four joined family emoji",
+    "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}".repeat(4),
+    false,
+  ],
+  ["four letters with combining accents", "e\u0301".repeat(4), false],
 ] as const)("checks the override minimum for %s", (_, reason, expected) => {
   expect(meetsReasonMinimum(reason)).toBe(expected);
 });
