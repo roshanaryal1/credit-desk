@@ -454,6 +454,19 @@ async function run() {
       secondBarrier.attempts() >= 2,
       "Expected stale lock-wait snapshot to retry",
     );
+    const [winner] = await db
+      .select()
+      .from(t.decisionSnapshots)
+      .where(eq(t.decisionSnapshots.decisionId, a.decisionId));
+    const [waiter] = await db
+      .select()
+      .from(t.decisionSnapshots)
+      .where(eq(t.decisionSnapshots.decisionId, b.decisionId));
+    assert.equal(
+      waiter.prevSha256,
+      winner.sha256,
+      "Retried writer must use the committed predecessor",
+    );
     results.push("global-chain-lock-wait-serialization-retry");
 
     phase = "duplicate-key-lock-race";

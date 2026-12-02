@@ -260,11 +260,13 @@ $CRON_SECRET` (C13).
   - output parses against the schema;
   - every cited id exists, belongs to the subject's client, and was returned
     by a tool call in this run;
-  - every dollar amount and date in a claim matches a field of a record that
-    claim cites;
-  - the summary's amounts and dates each appear in some cited record.
-  Limits, stated in the UI: the validator proves citations and figures are
-  grounded, not that the reasoning is right (X9).
+  - every dollar amount and date it can parse in a claim matches a field of a
+    record that claim cites;
+  - the summary's parsed amounts and dates each appear in some cited record.
+  Limits, stated in the UI: the validator proves citations and parsed figures
+  are grounded, not that the reasoning is right (X9). Some free-text money
+  formats are not parsed and so are not checked yet
+  ([#186](https://github.com/roshanaryal1/credit-desk/issues/186)).
 - On failure: one retry with the errors fed back. Second failure stores
   `validation_status = FAILED` and the UI shows "Explanation unavailable, see
   the raw findings." Raw findings are always shown.
