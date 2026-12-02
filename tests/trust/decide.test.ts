@@ -11,7 +11,7 @@ import { writeDataset } from "@/lib/seed/write";
 import { canonicalJson, sha256 } from "@/lib/trust/canonical";
 import { saveDecision, type Analyst } from "@/lib/trust/decide";
 import { reviewState } from "@/lib/trust/review";
-import { snapshotDigest, verifySnapshot } from "@/lib/trust/snapshot";
+import { verifySnapshot } from "@/lib/trust/snapshot";
 
 let db: Db;
 let flagged: string[];
@@ -79,9 +79,8 @@ describe("saving a decision", () => {
       .select()
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, res.decisionId));
-    expect(snap?.sha256).toBe(
-      snapshotDigest(snap!.prevSha256, snap!.canonicalJson),
-    );
+    expect(snap?.prevSha256).toBeNull();
+    expect(snap?.sha256).toBe(sha256(`v5\n\n${snap!.canonicalJson}`));
     expect(await verifySnapshot(db, res.decisionId)).toEqual({
       checksumMatches: true,
       chainMatches: true,
@@ -131,7 +130,7 @@ describe("saving a decision", () => {
     await db.execute(
       sql`alter table decision_snapshots enable trigger decision_snapshots_append_only`,
     );
-    expect((await verifySnapshot(db, b.decisionId))?.chainMatches).toBe(true);
+    expect((await verifySnapshot(db, b.decisionId))?.chainMatches).toBe(false);
   });
 
   it("chains each snapshot to the previous one", async () => {
@@ -147,6 +146,7 @@ describe("saving a decision", () => {
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, b.decisionId));
     expect(sb?.prevSha256).toBe(sa?.sha256);
+    expect(sb?.sha256).toBe(sha256(`v5\n${sa!.sha256}\n${sb!.canonicalJson}`));
   });
 
   it("saves a double submit once", async () => {

@@ -179,7 +179,7 @@ function linkMatches(
   );
 }
 
-/** Recomputes the hash of a stored snapshot and checks its link to the previous one. */
+/** Checks a stored snapshot's checksum and its links to adjacent snapshots. */
 export async function verifySnapshot(
   db: Pick<Db, "select">,
   decisionId: string,
@@ -187,24 +187,36 @@ export async function verifySnapshot(
   return (await readVerifiedSnapshot(db, decisionId))?.verification ?? null;
 }
 
-/** Read the replay bytes and their predecessor in one MVCC snapshot. */
+/** Read the replay bytes and their immediate neighbors in one MVCC snapshot. */
 export async function readVerifiedSnapshot(
   db: Pick<Db, "select">,
   decisionId: string,
 ) {
   const candidate = alias(snapshots, "candidate");
+  const candidateOrder = sql`(${candidate.createdAt}, ${candidate.decisionId})`;
   const previous = db
     .select({
       sha256: candidate.sha256,
       schemaVersion: candidate.schemaVersion,
     })
     .from(candidate)
-    .where(
-      sql`(${candidate.createdAt}, ${candidate.decisionId}) < ${chainOrder}`,
-    )
+    .where(sql`${candidateOrder} < ${chainOrder}`)
     .orderBy(desc(candidate.createdAt), desc(candidate.decisionId))
     .limit(1)
     .as("previous");
+  const successor = db
+    .select({
+      decisionId: candidate.decisionId,
+      canonicalJson: candidate.canonicalJson,
+      sha256: candidate.sha256,
+      prevSha256: candidate.prevSha256,
+      schemaVersion: candidate.schemaVersion,
+    })
+    .from(candidate)
+    .where(sql`${candidateOrder} > ${chainOrder}`)
+    .orderBy(asc(candidate.createdAt), asc(candidate.decisionId))
+    .limit(1)
+    .as("successor");
   const [row] = await db
     .select({
       snap: snapshots,
@@ -212,16 +224,29 @@ export async function readVerifiedSnapshot(
         sha256: previous.sha256,
         schemaVersion: previous.schemaVersion,
       },
+      successor: {
+        decisionId: successor.decisionId,
+        canonicalJson: successor.canonicalJson,
+        sha256: successor.sha256,
+        prevSha256: successor.prevSha256,
+        schemaVersion: successor.schemaVersion,
+      },
     })
     .from(snapshots)
     .leftJoinLateral(previous, sql`true`)
+    .leftJoinLateral(successor, sql`true`)
     .where(eq(snapshots.decisionId, decisionId));
   if (!row) return null;
   return {
     snap: row.snap,
     verification: {
       checksumMatches: checksumMatches(row.snap),
-      chainMatches: linkMatches(row.snap, row.previous),
+      // A matching pointer alone misses changes to the successor's hashed link.
+      chainMatches:
+        linkMatches(row.snap, row.previous) &&
+        (!row.successor ||
+          (linkMatches(row.successor, row.snap) &&
+            checksumMatches(row.successor))),
     },
   };
 }

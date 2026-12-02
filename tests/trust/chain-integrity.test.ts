@@ -92,8 +92,7 @@ describe("snapshot chain (#233)", () => {
     expect(SNAPSHOT_SCHEMA_VERSION).toBe(5);
     expect(sb.schemaVersion).toBe(5);
     expect(sb.prevSha256).toBe(sa.sha256);
-    expect(sb.sha256).toBe(snapshotDigest(sb.prevSha256, sb.canonicalJson));
-    expect(sb.sha256).not.toBe(sha256(sb.canonicalJson));
+    expect(sb.sha256).toBe(sha256(`v5\n${sa.sha256}\n${sb.canonicalJson}`));
     expect(await verifySnapshot(db, b)).toEqual({
       checksumMatches: true,
       chainMatches: true,
@@ -101,7 +100,7 @@ describe("snapshot chain (#233)", () => {
     expect(await verifyChain(db)).toMatchObject({ ok: true });
   });
 
-  it("detects a rewritten snapshot whose successor's link was rewritten too", async () => {
+  it("flags a rewritten snapshot in verification and replay even if its successor is repointed", async () => {
     const n = await decide(flagged[2]!);
     const next = await decide(flagged[3]!);
     const sn = await snapshot(n);
@@ -110,15 +109,29 @@ describe("snapshot chain (#233)", () => {
     const forged = sn.canonicalJson.replace('"HOLD"', '"APPROVE"');
     expect(forged).not.toBe(sn.canonicalJson);
     const forgedSha = snapshotDigest(sn.prevSha256, forged);
-    await asAdmin(async () => {
-      await db.execute(
+    await asAdmin(() =>
+      db.execute(
         sql`update decision_snapshots set canonical_json = ${forged}, sha256 = ${forgedSha} where decision_id = ${n}`,
-      );
-      await db.execute(
-        sql`update decision_snapshots set prev_sha256 = ${forgedSha} where decision_id = ${next}`,
-      );
+      ),
+    );
+    expect(await verifySnapshot(db, n)).toEqual({
+      checksumMatches: true,
+      chainMatches: false,
     });
-    expect((await verifySnapshot(db, n))?.checksumMatches).toBe(true);
+
+    await asAdmin(() =>
+      db.execute(
+        sql`update decision_snapshots set prev_sha256 = ${forgedSha} where decision_id = ${next}`,
+      ),
+    );
+    const verification = { checksumMatches: true, chainMatches: false };
+    expect(await verifySnapshot(db, n)).toEqual(verification);
+    const getDb = vi.spyOn(dbClient, "getDb").mockResolvedValue(db);
+    try {
+      expect(await loadReplay(n)).toMatchObject({ verification });
+    } finally {
+      getDb.mockRestore();
+    }
     expect(await verifySnapshot(db, next)).toEqual({
       checksumMatches: false,
       chainMatches: true,
@@ -128,6 +141,30 @@ describe("snapshot chain (#233)", () => {
     expect(chain.firstBreak).toMatchObject({
       decisionId: next,
       reason: "CHECKSUM",
+    });
+  });
+
+  it("reports an older checksum break while the tail and its link still verify", async () => {
+    const oldest = await decide(flagged[0]!);
+    await decide(flagged[1]!);
+    const tail = await decide(flagged[2]!);
+
+    const { canonicalJson } = await snapshot(oldest);
+    await asAdmin(() =>
+      db
+        .update(t.decisionSnapshots)
+        .set({ canonicalJson: canonicalJson + "\n" })
+        .where(eq(t.decisionSnapshots.decisionId, oldest)),
+    );
+
+    expect(await verifySnapshot(db, tail)).toEqual({
+      checksumMatches: true,
+      chainMatches: true,
+    });
+    expect(await verifyChain(db)).toEqual({
+      ok: false,
+      checked: 1,
+      firstBreak: { decisionId: oldest, reason: "CHECKSUM" },
     });
   });
 
@@ -157,6 +194,7 @@ describe("snapshot chain (#233)", () => {
 });
 
 it("pins the v5 genesis and successor digest bytes", () => {
+  // These expected digests were computed independently with shasum -a 256.
   const text = '{"decision":{"id":"row-5"},"schemaVersion":5}';
   expect(snapshotDigest(null, text)).toBe(
     "1834c9b09d69e92850d68de6102117fe5f0cb3edacd8d815b78477d1fb5eea9c",
