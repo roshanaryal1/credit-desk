@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { CONFIG_VERSION } from "@/lib/checks/config";
 import { runAllBatches } from "@/lib/checks/runner";
 import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
@@ -15,6 +16,8 @@ import { verifySnapshot } from "@/lib/trust/snapshot";
 
 let db: Db;
 let flagged: string[];
+let highInvoiceId: string;
+let clearInvoiceId: string;
 
 const shadow: Analyst = {
   sessionId: "sess-a",
@@ -25,7 +28,14 @@ const shadow: Analyst = {
 beforeAll(async () => {
   db = await createMemoryDb();
   await writeDataset(db, generate(DEV_PARAMS));
-  flagged = (await runAllBatches(db))
+  const results = await runAllBatches(db);
+  highInvoiceId = results.find((result) =>
+    result.findings.some((finding) => finding.severity === "HIGH"),
+  )!.invoiceId;
+  clearInvoiceId = results.find(
+    (result) => result.findings.length === 0,
+  )!.invoiceId;
+  flagged = results
     .filter((r) => r.findings.length > 0)
     .map((r) => r.invoiceId);
 }, 60_000);
@@ -35,6 +45,7 @@ async function decide(
   analyst = shadow,
   extra: Partial<{
     decision: "APPROVE" | "HOLD" | "REJECT";
+    reason: string;
     key: string;
     version: string;
   }> = {},
@@ -45,7 +56,7 @@ async function decide(
     {
       invoiceId,
       decision: extra.decision ?? "HOLD",
-      reason: "Waiting for the ledger export",
+      reason: extra.reason ?? "Waiting for the ledger export",
       reviewVersion: version,
       idempotencyKey: extra.key ?? randomUUID(),
     },
@@ -287,7 +298,6 @@ describe("saving a decision", () => {
         ),
       )
       .limit(1);
-    const { CONFIG_VERSION } = await import("@/lib/checks/config");
     await db.insert(t.agentRuns).values({
       id: "run_test_cited",
       subjectType: "INVOICE",
@@ -327,6 +337,112 @@ describe("saving a decision", () => {
       id: bank!.id,
       amountCents: bank!.amountCents,
     });
+  });
+
+  async function historyCounts() {
+    return Promise.all([
+      db.$count(t.decisions),
+      db.$count(t.decisionSnapshots),
+      db.$count(t.auditEvents),
+    ]);
+  }
+
+  it.each([
+    ["an empty reason", ""],
+    ["eight spaces", " ".repeat(8)],
+    ["four characters padded with spaces", "  abcd  "],
+    ["zero-width spaces only", "\u200B".repeat(5)],
+    ["Unicode whitespace only", "\u0085\u00A0\u2007\u202F\u3000"],
+    ["Braille blanks only", "\u2800".repeat(5)],
+    ["Hangul choseong fillers only", "\u115F".repeat(5)],
+    ["Hangul jungseong fillers only", "\u1160".repeat(5)],
+    ["Hangul fillers only", "\u3164".repeat(5)],
+    ["halfwidth Hangul fillers only", "\uFFA0".repeat(5)],
+    ["Egyptian full blanks only", "\u{13441}".repeat(5)],
+    ["Egyptian half blanks only", "\u{13442}".repeat(5)],
+    ["musical null noteheads only", "\u{1D159}".repeat(5)],
+    ["Khitan small script fillers only", "\u{16FE4}".repeat(5)],
+    ["object replacement anchors only", "\uFFFC".repeat(5)],
+    ["private-use and unassigned code points only", "\uE000\u0378".repeat(3)],
+    ["four visible characters and a combining mark", "a\u0301bcd"],
+    ["four visible characters and a Braille blank", "a🙂\u2800cd"],
+    [
+      "four characters padded with invisible code points",
+      "a\u034Fb\uFFF9c\u0007d",
+    ],
+  ])(
+    "rejects a HIGH approval with %s before writing history",
+    async (_, reason) => {
+      const before = await historyCounts();
+      expect(
+        await decide(highInvoiceId, shadow, { decision: "APPROVE", reason }),
+      ).toMatchObject({ ok: false, reason: "REASON_REQUIRED" });
+      expect(await historyCounts()).toEqual(before);
+    },
+  );
+
+  it("requires a fresh review and a reason when a HIGH finding appears", async () => {
+    const invoiceId = clearInvoiceId;
+    const approve = (version: string, reason: string) =>
+      decide(invoiceId, shadow, { decision: "APPROVE", version, reason });
+
+    async function expectOverride(
+      decisionId: string,
+      highRiskOverride: boolean,
+      reason: string,
+    ) {
+      const [snapshot] = await db
+        .select()
+        .from(t.decisionSnapshots)
+        .where(eq(t.decisionSnapshots.decisionId, decisionId));
+      const [audit] = await db
+        .select()
+        .from(t.auditEvents)
+        .where(eq(t.auditEvents.id, `aud_${decisionId}`));
+      expect(JSON.parse(snapshot.canonicalJson)).toMatchObject({
+        highRiskOverride,
+        decision: { reason },
+      });
+      expect(audit.payload).toMatchObject({ highRiskOverride, reason });
+    }
+
+    const ordinary = await approve(
+      (await reviewState(db, invoiceId)).version,
+      "",
+    );
+    if (!ordinary.ok) throw Error(ordinary.message);
+    await expectOverride(ordinary.decisionId, false, "");
+
+    // Capture the version after approval so only the new finding makes it stale.
+    const beforeHigh = (await reviewState(db, invoiceId)).version;
+    await db.insert(t.findings).values({
+      id: "finding_transition_high",
+      invoiceId,
+      checkId: "VOIDED",
+      severity: "HIGH",
+      details: { evidenceIds: [invoiceId] },
+      configVersion: CONFIG_VERSION,
+    });
+    const withHigh = (await reviewState(db, invoiceId)).version;
+    expect(withHigh).not.toBe(beforeHigh);
+    const before = await historyCounts();
+    // Exactly five visible characters, with a decomposed accent and a blank.
+    const reason = "e\u0301\u2800한🙂\u2801!";
+    for (const staleReason of ["", reason]) {
+      expect(await approve(beforeHigh, staleReason)).toMatchObject({
+        ok: false,
+        reason: "STALE",
+      });
+    }
+    expect(await approve(withHigh, "")).toMatchObject({
+      ok: false,
+      reason: "REASON_REQUIRED",
+    });
+    expect(await historyCounts()).toEqual(before);
+
+    const override = await approve(withHigh, reason);
+    if (!override.ok) throw Error(override.message);
+    await expectOverride(override.decisionId, true, reason);
   });
 
   it("requires a reason to hold or reject", async () => {
