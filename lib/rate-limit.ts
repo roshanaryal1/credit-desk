@@ -37,7 +37,6 @@ const USAGE_THRESHOLDS = {
   "quick-demo": { threshold: 1500, windowMs: QUARTER_HOUR },
   "oidc-start": { threshold: 2000, windowMs: QUARTER_HOUR },
   write: { threshold: 2000, windowMs: DAY },
-  rerun: { threshold: 200, windowMs: DAY },
 };
 
 async function warnOnAggregateUsage(

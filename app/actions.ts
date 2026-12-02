@@ -237,8 +237,8 @@ export async function incidentAction(
 }
 
 /**
- * Re-runs the agent for one invoice (SPEC 11): 10 per hour per session and
- * 10 per hour per IP, counted in Postgres.
+ * Re-runs the agent for one invoice (SPEC 11): 10 per hour per session, 10
+ * per hour per IP, and 200 per day across the app, counted in Postgres.
  */
 export async function rerunAgentAction(
   invoiceId: string,
@@ -258,14 +258,11 @@ export async function rerunAgentAction(
   if (!analyst) return SIGNED_OUT;
   const ip = clientIp(await headers());
   const db = await getDb();
-  const allowed = await takeAll(
-    db,
-    [
-      { key: `rerun:session:${analyst.sessionId}`, max: 10, windowMs: HOUR },
-      { key: `rerun:ip:${ip}`, max: 10, windowMs: HOUR },
-    ],
-    "rerun",
-  );
+  const allowed = await takeAll(db, [
+    { key: `rerun:session:${analyst.sessionId}`, max: 10, windowMs: HOUR },
+    { key: `rerun:ip:${ip}`, max: 10, windowMs: HOUR },
+    { key: "rerun:global", max: 200, windowMs: 24 * HOUR },
+  ]);
   if (!allowed)
     return {
       ok: false,

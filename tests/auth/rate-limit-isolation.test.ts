@@ -15,12 +15,14 @@ import { AUTH_COOKIE } from "@/lib/auth";
 import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import { LOGIN_COOKIE } from "@/lib/identity/tokens";
+import { hitsSince } from "@/lib/rate-limit";
 
 const mocks = vi.hoisted(() => ({
   address: "",
   sessionId: "",
   setCookie: vi.fn(),
   afterResponse: [] as (() => Promise<void>)[],
+  runAgent: vi.fn(async () => ({ status: "PASSED" })),
   scheduleAfter: vi.fn<(callback: () => Promise<void>) => void>(),
 }));
 
@@ -58,7 +60,7 @@ vi.mock("@/lib/identity/current", () => ({
   analystMayWriteForClient: async () => true,
 }));
 vi.mock("@/lib/agent/runner", () => ({
-  runAgentForInvoice: async () => ({ status: "PASSED" }),
+  runAgentForInvoice: mocks.runAgent,
 }));
 vi.mock("@/lib/identity/oidc", () => ({
   beginSignIn: async () => ({
@@ -132,6 +134,7 @@ beforeEach(async () => {
     mocks.afterResponse.push(callback);
   });
   mocks.setCookie.mockClear();
+  mocks.runAgent.mockClear();
   vi.stubEnv("AUTH_MODE", "demo");
   vi.stubEnv("DEMO_PASSWORD", PASSWORD);
   vi.stubEnv("SESSION_SECRET", "s".repeat(48));
@@ -256,11 +259,16 @@ it("allows an incident write when both its address and session have budget", asy
   expect(await db.select().from(t.incidentEvents)).toHaveLength(1);
 });
 
-it("allows an agent re-run when both its address and session have budget", async () => {
+it("enforces address, session and shared daily budgets before running the agent", async () => {
   vi.stubEnv("LLM_API_KEY", "test-key");
   vi.stubEnv("LLM_BASE_URL", "https://llm.example/v1");
   vi.stubEnv("LLM_MODEL", "test-model");
-  await seedPriorUsage("rerun", "rerun:ip", 200, 10);
+  await seedPriorUsage("rerun", "rerun:ip", 199, 10);
+  const dayMs = 24 * 60 * 60 * 1000;
+  await db.insert(t.rateLimitEvents).values({
+    key: "rerun:global",
+    createdAt: new Date(Date.now() - dayMs - 60_000),
+  });
   await db
     .insert(t.rateLimitEvents)
     .values(
@@ -279,6 +287,17 @@ it("allows an agent re-run when both its address and session have budget", async
   await expect(rerunAgentAction("inv_rate_test")).resolves.toMatchObject({
     ok: true,
   });
+
+  mocks.address = "198.51.100.2";
+  mocks.sessionId = "another-fresh-session";
+  await expect(rerunAgentAction("inv_rate_test")).resolves.toEqual({
+    ok: false,
+    message:
+      "Re-run limit reached. The stored explanation is still shown; try again later.",
+  });
+  expect(mocks.runAgent).toHaveBeenCalledTimes(1);
+  expect(await hitsSince(db, "rerun:global", dayMs)).toBe(200);
+  expect(mocks.scheduleAfter).not.toHaveBeenCalled();
 });
 
 it("warns once per window when aggregate admitted sign-ins reach the threshold", async () => {
