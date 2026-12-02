@@ -13,7 +13,7 @@ const LAYERS = [
   },
   {
     name: "Validator",
-    body: "Rejects any explanation that cites a record no tool returned, and checks the amounts and dates it can parse against the records it cites. Some free-text money formats are not caught yet.",
+    body: "Checks citations and grounds numeric amounts, percentages, whole day counts and dates in the cited records. It checks summaries, claims and client questions. The analyst evaluates the reasoning.",
   },
   {
     name: "Analyst",

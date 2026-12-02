@@ -282,7 +282,7 @@ async function runAgentLoop(
       const content = submit
         ? submit.function.arguments
         : (res.message.content ?? "");
-      result = validateOutput(content, tools.evidence);
+      result = validateOutput(content, tools.evidence, "submission");
       if (result.ok) {
         status = "PASSED";
         // Errors from an earlier attempt do not describe the accepted output.
@@ -339,7 +339,7 @@ async function runAgentLoop(
         submit && submit.type === "function"
           ? submit.function.arguments
           : (res.message.content ?? "");
-      result = validateOutput(content, tools.evidence);
+      result = validateOutput(content, tools.evidence, "submission");
       status = result.ok ? "PASSED" : "FAILED";
       errors = result.ok ? [] : result.errors;
     } catch (err) {

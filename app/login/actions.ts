@@ -62,11 +62,17 @@ export async function loginAction(
   const db = await getDb();
   // Each attempt is reserved atomically before the password is checked, so
   // concurrent guesses cannot exceed the limit.
-  const allowed = await takeAll(db, [
-    { key: `login:${ip}`, max: LOGIN_MAX_ATTEMPTS, windowMs: LOGIN_WINDOW_MS },
-    // A global cap holds even when no trusted client address is available.
-    { key: "login:global", max: 200, windowMs: LOGIN_WINDOW_MS },
-  ]);
+  const allowed = await takeAll(
+    db,
+    [
+      {
+        key: `login:${ip}`,
+        max: LOGIN_MAX_ATTEMPTS,
+        windowMs: LOGIN_WINDOW_MS,
+      },
+    ],
+    "login",
+  );
   if (!allowed)
     return { message: "Too many attempts. Try again in 15 minutes." };
   if (!(await safeEqual(parsed.data.password, gate.password))) {
@@ -119,10 +125,11 @@ export async function quickDemoAction(
 
   const ip = clientIp(await headers());
   const db = await getDb();
-  const allowed = await takeAll(db, [
-    { key: "quick-demo:" + ip, max: 30, windowMs: LOGIN_WINDOW_MS },
-    { key: "quick-demo:global", max: 1500, windowMs: LOGIN_WINDOW_MS },
-  ]);
+  const allowed = await takeAll(
+    db,
+    [{ key: `quick-demo:${ip}`, max: 30, windowMs: LOGIN_WINDOW_MS }],
+    "quick-demo",
+  );
   if (!allowed) {
     return { message: "Too many demo sign-ins. Please try again later." };
   }

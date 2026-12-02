@@ -23,3 +23,18 @@ export const AgentOutputSchema = z.object({
 });
 
 export type AgentOutput = z.infer<typeof AgentOutputSchema>;
+
+export const AgentSubmissionSchema = AgentOutputSchema.extend({
+  facts: z
+    .array(
+      z.object({
+        ref: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/i),
+        evidence_id: z.string().min(1),
+        field: z
+          .string()
+          .max(100)
+          .regex(/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/i),
+      }),
+    )
+    .max(32),
+});

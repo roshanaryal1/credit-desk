@@ -72,20 +72,48 @@ const dollars = (c: number) =>
   `$${(c / 100).toLocaleString("en-NZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const grounded = () => ({
-  summary: `Invoice of ${dollars(flagged.amountCents)} needs review.`,
+  summary: "Invoice of {balance} needs review.",
   risk_level: "medium",
   recommendation: "HOLD",
   questions_for_client: [],
   claims: [
     {
-      text: `Face value ${dollars(flagged.amountCents)}, issued ${flagged.issueDate}.`,
+      text: "Face value {balance}, issued {issued}.",
       evidence_ids: [flagged.id],
     },
   ],
   cited_evidence_ids: [flagged.id],
+  facts: [
+    { ref: "balance", evidence_id: flagged.id, field: "amount" },
+    { ref: "issued", evidence_id: flagged.id, field: "issueDate" },
+  ],
 });
 
 describe("agent runner", () => {
+  it("renders a cited field and rejects literal numbers in new submissions", async () => {
+    const submission = {
+      ...grounded(),
+      claims: [{ text: "Issued {issued}.", evidence_ids: [flagged.id] }],
+    };
+    const summary = `Invoice of ${dollars(flagged.amountCents)} needs review.`;
+    const llm = new ScriptedLlm([
+      () => toolCall("get_invoice", { invoice_id: flagged.id }),
+      () => answer({ ...submission, summary }),
+      () => answer(submission),
+    ]);
+    const out = await runAgentForInvoice(db, llm, flagged.id, {
+      codeSha: "test",
+      log: () => {},
+    });
+    expect(out).toMatchObject({ status: "PASSED", attempts: 2 });
+    const [exp] = await db
+      .select()
+      .from(t.explanations)
+      .where(eq(t.explanations.agentRunId, out.runId));
+    expect(exp?.summary).toBe(summary);
+    expect(exp?.claims[0]?.text).toBe(`Issued ${flagged.issueDate}.`);
+  });
+
   it("stores a PASSED run and explanation for a grounded answer", async () => {
     const llm = new ScriptedLlm([
       () => toolCall("get_invoice", { invoice_id: flagged.id }),

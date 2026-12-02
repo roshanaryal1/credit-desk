@@ -10,7 +10,7 @@ import type { Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 
 import { EvidenceRegistry, type EvidenceRecord } from "./evidence";
-import { AgentOutputSchema } from "./schema";
+import { AgentSubmissionSchema } from "./schema";
 
 // Read-only tools (SPEC 8). Every tool is scoped to the subject's client and
 // only returns records effective on or before the subject's as-of date.
@@ -75,11 +75,10 @@ export const SUBMIT_TOOL: ChatCompletionTool = {
   function: {
     name: SUBMIT_TOOL_NAME,
     description:
-      "Submit the final explanation once the investigation is complete. Every claim must cite record ids returned by the other tools.",
-    parameters: z.toJSONSchema(AgentOutputSchema, { io: "input" }) as Record<
-      string,
-      unknown
-    >,
+      "Submit the final explanation with cited record ids and numeric references to fields in those records.",
+    parameters: z.toJSONSchema(AgentSubmissionSchema, {
+      io: "input",
+    }) as Record<string, unknown>,
   },
 };
 

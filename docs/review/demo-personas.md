@@ -12,7 +12,7 @@ This document describes a **self-selected demonstration experience**, not tenant
 
 ## Public one-click demo (issue #153)
 
-Five clickable fictional example email addresses are displayed under the reviewer sign-in. Each button issues a separate signed session for its chosen perspective. The **Credit analyst** can record practice decisions, acknowledge or resolve incidents on the Today view, switch review mode and rerun the agent within the existing rate limits (10 per hour per session and per address, 200 per day overall). The other four perspectives are read-only.
+Five clickable fictional example email addresses are displayed under the reviewer sign-in. No public password is exposed or required; each button issues a separate short-lived signed session for its chosen perspective. These addresses do not receive mail. The **Credit analyst** can record practice decisions, acknowledge or resolve incidents on the Today view, switch review mode and re-run the agent. Re-runs are capped at 10 per hour per session and per address, with a hard shared cap of 200 per rolling 24 hours. The other four perspectives are read-only.
 
 The visitor's decisions, reasons, incident notes, agent reruns and audit entries stay in their own session. The Trust Panel agreement metrics use the shared decision history. Each new sign-in or role switch starts a fresh session. The sandbox expires after 60 minutes, and expired rows are purged on a successful one-click sign-in. See [the deployment prerequisites](../deploy.md#optional-one-click-visitor-demo) for fictional data, migration and environment requirements.
 

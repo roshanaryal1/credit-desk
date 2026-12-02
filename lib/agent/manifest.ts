@@ -9,9 +9,10 @@ import { canonicalJson, sha256 } from "@/lib/trust/canonical";
 import { EvidenceRegistry, type EvidenceRecord } from "./evidence";
 import { validateOutput } from "./validator";
 
-export const EVIDENCE_VALIDATOR_VERSION = "captured-evidence-v2";
+export const EVIDENCE_VALIDATOR_VERSION = "captured-evidence-v3";
 const SUPPORTED_VALIDATORS = new Set([
   "captured-evidence-v1",
+  "captured-evidence-v2",
   EVIDENCE_VALIDATOR_VERSION,
 ]);
 
@@ -25,7 +26,10 @@ export interface CapturedRunEvidence {
   runId: string;
   clientId: string;
   asOf: string;
-  validatorVersion: "captured-evidence-v1" | typeof EVIDENCE_VALIDATOR_VERSION;
+  validatorVersion:
+    | "captured-evidence-v1"
+    | "captured-evidence-v2"
+    | typeof EVIDENCE_VALIDATOR_VERSION;
   toolResponses: CapturedToolResponse[];
   records: EvidenceRecord[];
 }

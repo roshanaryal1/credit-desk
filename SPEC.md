@@ -250,9 +250,11 @@ $CRON_SECRET` (C13).
   date_range)`, `get_debtor_history(debtor)`, `get_findings(invoice)`,
   `get_funding(invoice)`, `get_incident(incident)`. Tools only return records
   effective on or before the subject's as-of date (X1).
-- Output (Zod): `{ summary (max 60 words), risk_level, recommendation,
+- Submission (Zod): `{ summary, risk_level, recommendation,
   questions_for_client: string[], claims: [{ text, evidence_ids: string[] }],
-  cited_evidence_ids: string[] }`.
+  cited_evidence_ids: string[], facts: [{ ref, evidence_id, field }] }`.
+  The rendered summary has at most 60 words. `field` is a path within the
+  returned record, for example `details.shareBps` or `measured.daysOverdue`.
 - Prompt rules: state only what the evidence shows; every claim cites record
   ids; never invent amounts, dates or names; never say anything is approved or
   funded; say "insufficient evidence" when unsure.
@@ -260,13 +262,21 @@ $CRON_SECRET` (C13).
   - output parses against the schema;
   - every cited id exists, belongs to the subject's client, and was returned
     by a tool call in this run;
-  - every dollar amount and date it can parse in a claim matches a field of a
-    record that claim cites;
-  - the summary's parsed amounts and dates each appear in some cited record.
-  Limits, stated in the UI: the validator proves citations and parsed figures
-  are grounded, not that the reasoning is right (X9). Some free-text money
-  formats are not parsed and so are not checked yet
-  ([#186](https://github.com/roshanaryal1/credit-desk/issues/186)).
+  - new submissions use `{ref}` placeholders for numbers in summaries,
+    claims and questions. The validator resolves each to an exact field in a
+    cited record and formats NZD, percentages from basis points, whole day
+    counts and calendar dates. It rejects unbound numeric literals and allows
+    copied identifiers from cited records;
+  - a claim may use only its own citations. Summaries and questions may use
+    the union of the explanation's citations;
+  - read-time revalidation checks stored prose against the same citation
+    scopes. It accepts complete NZD amounts with comma grouping and up to two
+    decimal places, percentages with up to two decimal places, whole basis
+    points and day counts, and ISO or English month-name dates with a year.
+    Unsupported syntax, such as space grouping, arithmetic or slash dates,
+    causes validation to fail.
+  The validator checks citation and numeric grounding. The analyst still
+  evaluates how the explanation interprets the evidence (X9).
 - On failure: one retry with the errors fed back. Second failure stores
   `validation_status = FAILED` and the UI shows "Explanation unavailable, see
   the raw findings." Raw findings are always shown.
@@ -400,8 +410,10 @@ $CRON_SECRET` (C13).
 - LLM key only on the server (`server-only` modules), never in client code or
   the repo. `.env.example` lists every variable; `.env*` other than the example
   is git-ignored.
-- Agent re-runs: 10 per hour per session and per IP, plus a global daily cap
-  well under the provider's daily limit, counted in Postgres (C12).
+- Agent re-runs: 10 per hour per session and per IP, with a hard shared cap of
+  200 per rolling 24 hours, counted in Postgres (C12).
+- Password sign-in, one-click demo sign-in, OIDC sign-in initiation and generic
+  writes emit aggregate usage warnings after the response (#227).
 - Preview deployments use their own database branch, never production data
   (X24).
 - Structured logs for every agent call and watch run.

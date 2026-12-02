@@ -3,10 +3,8 @@
 A prototype credit operations desk for invoice finance. Deterministic checks
 flag risky invoices before funding, watch rules track the funded book, an LLM
 agent explains each flag and has to cite the records behind every claim, a
-validator rejects citations to records no tool returned and checks the amounts
-and dates it can parse against the cited records, and an analyst makes every
-decision. Some free-text money formats still get past the validator
-([#186](https://github.com/roshanaryal1/credit-desk/issues/186)). A Trust Panel
+validator checks citations and grounds numeric figures in the cited records,
+and an analyst makes every decision. A Trust Panel
 measures how often the agent agrees with eligible shadow-mode decisions: the
 first decision on a flagged invoice with a validated explanation, made in a
 session with no recorded exposure to that invoice's agent output before the
@@ -198,10 +196,11 @@ citation validity, amount and date faithfulness, retry rate, tokens and time.
 How to read these numbers: labels and checks both encode the specification, so
 perfect scores show the code implements the rules as written. They do not show
 the rules catch real fraud. When an explanation is generated, the validator
-confirms that each cited record was returned by a tool in that run and that the
-amounts and ISO dates it recognises match those records. Other forms, such as
-`999,999.00 NZD`, amounts in words and non-ISO dates, can pass unchecked (see
-[Limitations](#limitations)).
+confirms that each cited record was returned by a tool in that run. It renders
+NZD amounts, percentages, whole day counts and dates from the exact fields
+referenced in summaries, claims and client questions. Stored explanations are
+rechecked for supported numeric forms, including `999,999.00 NZD` and dates
+such as `1 October 2026`.
 
 When a legacy explanation without captured tool output is considered for
 current review, the app rechecks it using today's tools, scoped to its original
@@ -230,9 +229,9 @@ assessing the reasoning still requires review.
   Verified OIDC sign-in with MFA and client grants exists
   ([ADR 0019](docs/adr/0019-verified-oidc-identity.md)) but is off until an
   identity provider is configured.
-- The citation validator does not yet ground amounts with a trailing currency
-  code such as `999,999.00 NZD` or written in words (#186, #212), or non-ISO
-  dates, percentages and day counts (#230).
+- The citation validator checks evidence fields and supported numeric forms.
+  The analyst verifies quantities expressed indirectly and evaluates the
+  explanation's interpretation of the evidence.
 - Snapshot checksums detect accidental or casual changes. They do not stop
   someone with full database access.
 - The LLM runs on Groq's free tier, which is acceptable only because the data

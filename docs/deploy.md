@@ -159,12 +159,37 @@ is passed.
 Provider rate limits depend on the account. Precompute resumes stored work;
 check the provider's actual response and account limits before retrying. Each
 run records its model. Deploying existing explanations does not require new
-LLM calls. A public one-click credit analyst session can re-run the agent. Its
-limits count admitted re-runs (10 per hour per session and per address, 200 per
-day across the app), not provider requests: one re-run of a flagged invoice can
-make several provider calls for tool use, submission and a retry, so the limits
-do not cap provider requests or spend. The other four public perspectives
-cannot re-run the agent.
+LLM calls. A public one-click credit analyst session can re-run the agent up to
+10 times per hour per session and per address. All sessions share a hard cap of
+200 admitted re-runs per rolling 24 hours to bound LLM usage. The other four
+public perspectives cannot re-run the agent. One admitted re-run of a flagged
+invoice can make several provider calls for tool use, submission and a retry.
+Monitor actual provider usage and spend in the provider account.
+
+### Rate-limit usage warnings
+
+Run behind Vercel or a trusted reverse proxy. For self-hosted deployments,
+restrict direct access to the application, strip incoming
+`x-vercel-forwarded-for`, and overwrite `x-real-ip` with the client address.
+Requests that arrive without a trusted address share a fallback bucket.
+
+For the operations below, the app logs `rate_limit_usage_threshold` after
+admitting enough requests to reach an aggregate threshold in a rolling window.
+Admission uses address and, for writes, session limits. Warnings are best effort
+and repeat at most once per operation per window. Logs include the operation,
+threshold and window duration, and omit addresses, session IDs and credentials.
+
+| Operation | Admitted requests | Rolling window |
+| --- | ---: | --- |
+| `login` | 200 | 15 minutes |
+| `quick-demo` | 1,500 | 15 minutes |
+| `oidc-start` | 2,000 | 15 minutes |
+| `write` | 2,000 | 24 hours |
+
+To receive notifications, route production runtime logs to the team's
+monitoring service. Alert on `rate_limit_usage_threshold` for aggregate usage
+and `rate_limit_usage_monitor_failed` for monitoring failures.
+[Vercel runtime logs](https://vercel.com/docs/logs/runtime)
 
 ## 4. Deploy and smoke test
 

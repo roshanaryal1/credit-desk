@@ -176,8 +176,23 @@ async function stored(
 }
 
 describe("read-time stored explanation safety", () => {
+  it.each([true, false])(
+    "rechecks stored numeric prose with legacy mode %s",
+    async (legacy) => {
+      const row = await stored({
+        legacy,
+        question: "Why was the balance 999,999.00 NZD on 1 October 2025?",
+      });
+      if (!legacy) await captureInvoice(row);
+      expect(await storedExplanationUsable(db, row)).toBe(false);
+    },
+  );
+
   it("accepts a valid legacy invoice output using its submission cutoff", async () => {
-    const row = await stored({ legacy: true });
+    const row = await stored({
+      legacy: true,
+      question: "Was the 6,047.50 NZD invoice issued on 1 October 2026?",
+    });
     expect(await storedExplanationUsable(db, row)).toBe(true);
     expect((await latestExplanation(db, "inv_stored"))?.explanation.id).toBe(
       row.explanation.id,
@@ -266,8 +281,7 @@ describe("read-time stored explanation safety", () => {
   });
 });
 
-it("shows original captured agent evidence separately from current invoice inputs", async () => {
-  const row = await stored();
+async function captureInvoice(row: StoredExplanation) {
   const { ToolExecutor } = await import("@/lib/agent/tools");
   const { buildRunEvidenceManifest } = await import("@/lib/agent/manifest");
   const tools = new ToolExecutor(db, {
@@ -290,6 +304,11 @@ it("shows original captured agent evidence separately from current invoice input
     canonicalJson: capture.canonicalText,
     sha256: capture.digest,
   });
+}
+
+it("shows original captured agent evidence separately from current invoice inputs", async () => {
+  const row = await stored();
+  await captureInvoice(row);
   await db
     .update(t.invoices)
     .set({ amountCents: 704750 })

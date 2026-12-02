@@ -4,8 +4,8 @@
  * The client address for rate limiting. On Vercel, x-vercel-forwarded-for is
  * set by the platform and cannot be supplied by the client; x-real-ip is set
  * by common reverse proxies. A client-supplied X-Forwarded-For is never
- * trusted, because its first entry is attacker-controlled. Without a trusted
- * source every request shares one bucket, so the global caps still apply.
+ * trusted, because its first entry can be client-controlled. Requests without
+ * an address from a trusted source share the fallback bucket.
  */
 export function clientIp(headers: Headers): string {
   const vercel = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
