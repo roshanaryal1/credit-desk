@@ -71,6 +71,13 @@
       "when": 1796093035877,
       "tag": "0009_snapshot_write_cutover",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796173455894,
+      "tag": "0010_append_only_decisions_and_truncate",
+      "breakpoints": true
     }
   ]
 }

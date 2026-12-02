@@ -1,13 +1,25 @@
-import { count } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
 
 import { addDays, daysBetween } from "@/lib/dates";
-import { createMemoryDb } from "@/lib/db/client";
+import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import { DEMO_TODAY, HISTORY_DAYS } from "@/lib/demo";
 import { DEV_PARAMS, HOLDOUT_PARAMS, generate } from "@/lib/seed/generate";
 import { gs1CheckDigit } from "@/lib/seed/names";
 import { replaceDataset, summarise, writeDataset } from "@/lib/seed/write";
+
+async function expectTruncateGuards(db: Db) {
+  for (const table of t.APPEND_ONLY_TABLES) {
+    // CASCADE reaches the trigger even when another table has an inbound FK.
+    await expect(
+      db.execute(sql`TRUNCATE public.${sql.identifier(table)} CASCADE`),
+    ).rejects.toMatchObject({
+      cause: { code: "P0001", message: `table ${table} is append-only` },
+    });
+  }
+}
 
 describe("synthetic data generator", () => {
   const dev = generate(DEV_PARAMS);
@@ -158,6 +170,82 @@ describe("synthetic data generator", () => {
     }
   });
 
+  it("protects a live decision until the owner forces a reseed", async () => {
+    const db = await createMemoryDb();
+    await writeDataset(db, dev);
+    const [decision] = await db
+      .insert(t.decisions)
+      .values({
+        id: "live-decision",
+        invoiceId: dev.invoices[0]!.id,
+        decision: "HOLD",
+        reason: "Pending review",
+        analystSessionId: "session",
+        analystDisplayName: "Analyst",
+        mode: "SHADOW",
+        aiContentExposedBeforeDecision: false,
+        reviewVersion: "version",
+        idempotencyKey: "submission",
+        simulated: false,
+        decidedAt: new Date(),
+      })
+      .returning();
+
+    const target = eq(t.decisions.id, "live-decision");
+    const appendOnly = {
+      cause: { code: "P0001", message: "table decisions is append-only" },
+    };
+    await expect(
+      db.update(t.decisions).set({ decision: "APPROVE" }).where(target),
+    ).rejects.toMatchObject(appendOnly);
+    await expect(db.delete(t.decisions).where(target)).rejects.toMatchObject(
+      appendOnly,
+    );
+    await expect(replaceDataset(db, dev)).rejects.toThrow(
+      "1 live decisions exist",
+    );
+    await expect(
+      db.execute(sql`TRUNCATE public.decisions CASCADE`),
+    ).rejects.toMatchObject(appendOnly);
+    expect(await db.select().from(t.decisions)).toEqual([decision]);
+
+    const queries: string[] = [];
+    const recordingDb = drizzle({
+      client: db.$client,
+      schema: t,
+      logger: {
+        logQuery(query) {
+          queries.push(query);
+        },
+      },
+    });
+    await replaceDataset(recordingDb, dev, true);
+    const usersLockIndex = queries.indexOf(
+      "LOCK TABLE public.users IN EXCLUSIVE MODE NOWAIT",
+    );
+    expect(usersLockIndex).toBeGreaterThanOrEqual(0);
+    const liveCountIndex = queries.findIndex((query) =>
+      query.startsWith('select count(*) from "decisions"'),
+    );
+    const disableIndex = queries.findIndex((query) =>
+      query.includes("DISABLE TRIGGER reject_truncate"),
+    );
+    const truncate = queries.find((query) => query.startsWith("TRUNCATE "));
+    const targets = /^TRUNCATE (.+) RESTRICT$/.exec(truncate ?? "")?.[1];
+    expect(targets).toContain('public."decisions"');
+    expect(targets).toContain('public."user_client_grants"');
+    expect(targets).not.toContain('public."users"');
+    const lockIndex = queries.indexOf(
+      `LOCK TABLE ${targets} IN ACCESS EXCLUSIVE MODE NOWAIT`,
+    );
+    expect(queries).toContain("set transaction isolation level read committed");
+    expect(usersLockIndex).toBeLessThan(lockIndex);
+    expect(lockIndex).toBeLessThan(liveCountIndex);
+    expect(liveCountIndex).toBeLessThan(disableIndex);
+    expect(await db.select().from(t.decisions)).toEqual([]);
+    await expectTruncateGuards(db);
+  }, 60_000);
+
   it("rolls back an entire reset when a later insert fails", async () => {
     const db = await createMemoryDb();
     await replaceDataset(db, dev);
@@ -165,12 +253,15 @@ describe("synthetic data generator", () => {
 
     // Duplicated client PK forces failure after TRUNCATE inside the transaction.
     const invalid = { ...dev, clients: [...dev.clients, dev.clients[0]!] };
-    await expect(replaceDataset(db, invalid)).rejects.toThrow();
+    await expect(replaceDataset(db, invalid)).rejects.toMatchObject({
+      cause: { code: "23505" },
+    });
 
     const [after] = await db.select({ n: count() }).from(t.invoices);
     expect(after?.n).toBe(before?.n);
     const [clients] = await db.select({ n: count() }).from(t.clients);
     expect(clients?.n).toBe(dev.clients.length);
+    await expectTruncateGuards(db);
   }, 60_000);
 
   it("writes to the database with matching row counts", async () => {
