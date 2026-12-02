@@ -16,14 +16,17 @@ export async function GET(request: Request) {
   if (authMode() !== "oidc")
     return Response.json({ error: "not_found" }, { status: 404 });
   const url = new URL(request.url);
-  const allowed = await takeAll(await getDb(), [
-    {
-      key: `oidc-start:${clientIp(request.headers)}`,
-      max: 30,
-      windowMs: WINDOW_MS,
-    },
-    { key: "oidc-start:global", max: 2000, windowMs: WINDOW_MS },
-  ]);
+  const allowed = await takeAll(
+    await getDb(),
+    [
+      {
+        key: `oidc-start:${clientIp(request.headers)}`,
+        max: 30,
+        windowMs: WINDOW_MS,
+      },
+    ],
+    "oidc-start",
+  );
   const oidc = oidcConfig();
   if (!allowed)
     return NextResponse.redirect(

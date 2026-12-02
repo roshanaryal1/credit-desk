@@ -397,8 +397,9 @@ $CRON_SECRET` (C13).
 - LLM key only on the server (`server-only` modules), never in client code or
   the repo. `.env.example` lists every variable; `.env*` other than the example
   is git-ignored.
-- Agent re-runs: 10 per hour per session and per IP, plus a global daily cap
-  well under the provider's daily limit, counted in Postgres (C12).
+- Agent re-runs: 10 per hour per session and per IP, counted in Postgres (C12).
+  Aggregate sign-in, write and re-run usage thresholds emit operational
+  warnings after the response (#227).
 - Preview deployments use their own database branch, never production data
   (X24).
 - Structured logs for every agent call and watch run.

@@ -47,16 +47,19 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * Persistent write budget for synthetic decisions and incident notes (#217):
- * public analyst sessions can write, so each write is counted per session,
- * per address and across the app before anything is saved.
+ * public analyst sessions can write, so each write is counted per session
+ * and per address before anything is saved.
  */
 async function takeWriteBudget(sessionId: string): Promise<boolean> {
   const ip = clientIp(await headers());
-  return takeAll(await getDb(), [
-    { key: `write:session:${sessionId}`, max: 60, windowMs: HOUR },
-    { key: `write:ip:${ip}`, max: 120, windowMs: HOUR },
-    { key: "write:global", max: 2000, windowMs: 24 * HOUR },
-  ]);
+  return takeAll(
+    await getDb(),
+    [
+      { key: `write:session:${sessionId}`, max: 60, windowMs: HOUR },
+      { key: `write:ip:${ip}`, max: 120, windowMs: HOUR },
+    ],
+    "write",
+  );
 }
 const WRITE_LIMITED =
   "Write limit reached for this demo session. Try again later.";
@@ -234,8 +237,8 @@ export async function incidentAction(
 }
 
 /**
- * Re-runs the agent for one invoice (SPEC 11): 10 per hour per session, 10
- * per hour per IP, and 200 per day across the app, counted in Postgres.
+ * Re-runs the agent for one invoice (SPEC 11): 10 per hour per session and
+ * 10 per hour per IP, counted in Postgres.
  */
 export async function rerunAgentAction(
   invoiceId: string,
@@ -255,11 +258,14 @@ export async function rerunAgentAction(
   if (!analyst) return SIGNED_OUT;
   const ip = clientIp(await headers());
   const db = await getDb();
-  const allowed = await takeAll(db, [
-    { key: `rerun:session:${analyst.sessionId}`, max: 10, windowMs: HOUR },
-    { key: `rerun:ip:${ip}`, max: 10, windowMs: HOUR },
-    { key: "rerun:global", max: 200, windowMs: 24 * HOUR },
-  ]);
+  const allowed = await takeAll(
+    db,
+    [
+      { key: `rerun:session:${analyst.sessionId}`, max: 10, windowMs: HOUR },
+      { key: `rerun:ip:${ip}`, max: 10, windowMs: HOUR },
+    ],
+    "rerun",
+  );
   if (!allowed)
     return {
       ok: false,
