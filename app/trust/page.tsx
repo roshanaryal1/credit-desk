@@ -28,7 +28,7 @@ export default function TrustPage({ searchParams }: PageProps<"/trust">) {
     <>
       <PageHeader
         title="Trust Panel"
-        description="How often the agent agrees with analysts who decided without seeing it. A measurement for people to discuss, not a switch to automate."
+        description="How often the agent agrees with eligible shadow-mode decisions. Eligibility requires a first decision on a flagged invoice with a validated explanation and no recorded exposure to that invoice's agent output in the deciding session before the decision. The rate is for discussion."
       />
       <TrustTabs current="/trust" />
       <Suspense fallback={<Loading label="Calculating agreement..." />}>
@@ -219,7 +219,7 @@ async function Agreement({
 
           <Section
             title="Disagreements"
-            description="Newest first. Open one to see exactly what the analyst saw."
+            description="Newest first. Open one to see what was recorded at decision time."
           >
             {report.disagreements.length === 0 ? (
               <p className="text-muted-foreground text-sm">
