@@ -1,103 +1,159 @@
-import { AgentOutputSchema, type AgentOutput } from "./schema";
-import type { EvidenceRegistry } from "./evidence";
+import { isBusinessDate } from "@/lib/dates";
+import { money } from "@/lib/format";
 
-// The citation validator (SPEC 8). The validator, not the provider, is the
-// guarantee: an explanation is only stored as PASSED when every claim cites
-// records returned in this run and every dollar amount and date it states
-// appears in a record that claim cites. It cannot prove the reasoning is
-// right; the UI says so.
+import type { EvidenceRecord, EvidenceRegistry } from "./evidence";
+import {
+  numericMentions,
+  scaledInteger,
+  unsupportedNumber,
+  type NumericFact,
+} from "./numeric-prose";
+import {
+  AgentOutputSchema,
+  AgentSubmissionSchema,
+  type AgentOutput,
+} from "./schema";
 
 export type ValidationResult =
   | { ok: true; value: AgentOutput }
   | { ok: false; errors: string[]; value?: AgentOutput };
 
-// Recognize explicit NZD and NZ$ alongside the prototype's implicit NZD $.
-// Read the whole numeric token; unsupported notation must not match a prefix.
-const CURRENCY_MARKER = /-?(?:NZ\$|\$|\bNZD(?=\s|[+\-\d.]))\s*/gi;
-const CURRENCY_NUMBER = /^[+-]?[\d,.]+(?:e[+-]?\d+)?[kmb]?/i;
-const VALID_CURRENCY_NUMBER = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/;
-const MAGNITUDE = /^\s*(?:hundred|thousand|million|billion|trillion|[kmb])\b/i;
-const OTHER_CURRENCY =
-  /(?:\b(?:USD|AUD|CAD|EUR|GBP|JPY|CHF|CNY|RMB|HKD|SGD)\s*|\b(?:US|AU|CA|HK|SG)\$\s*|[€£¥]\s*)[+\-]?[\d.]/i;
-// Record fields that hold money in dollars; fields ending in Cents hold cents.
-// Other numbers (days to pay, counts, basis points) are never money evidence.
 const DOLLAR_FIELDS = new Set(["amount", "advance", "outstanding"]);
-const ISO_DATE = /\b\d{4}-\d{2}-\d{2}\b/g;
-// Wording the agent must never use: it does not approve or fund anything.
+const DAY_FIELDS = new Set([
+  "ageDays",
+  "daysKnown",
+  "daysOverdue",
+  "daysToPay",
+  "elapsedDays",
+  "increaseDays",
+  "meanDaysToPay",
+  "paymentTermsDays",
+  "priorMeanDays",
+  "recentMeanDays",
+  "thresholdDays",
+]);
 const FORBIDDEN =
   /\b(approved|has been funded|is funded|will be funded|we will fund)\b/i;
+const PLACEHOLDER =
+  /(?<![\p{L}\p{N}\p{M}\p{Dash}_+])\{([a-z][a-z0-9_]{0,39})\}(?![\p{L}\p{N}\p{M}\p{Dash}_+])/giu;
 
-function currencyTokens(
-  text: string,
-): { token: string; cents: number | null }[] {
-  const out: { token: string; cents: number | null }[] = [];
-  for (const marker of text.matchAll(CURRENCY_MARKER)) {
-    const after = text.slice(marker.index! + marker[0].length);
-    const numeric = CURRENCY_NUMBER.exec(after)?.[0];
-    // A standalone NZD label is not itself a numeric assertion.
-    if (!numeric && /NZD/i.test(marker[0])) continue;
-    const remainder = after.slice(numeric?.length ?? 0);
-    // Terminal comma/full stop can be sentence punctuation, not decimal data.
-    const number = (numeric ?? "").replace(/[,.]+$/, "");
-    const token = marker[0] + (numeric ?? "");
-    const negativeBefore = marker[0].startsWith("-");
-    const malformed =
-      !VALID_CURRENCY_NUMBER.test(number) ||
-      (negativeBefore && number.startsWith("-")) ||
-      MAGNITUDE.test(remainder) ||
-      /^[a-z]/i.test(remainder);
-    if (malformed) {
-      out.push({ token, cents: null });
-      continue;
-    }
-    const [whole, fraction = ""] = number
-      .replace(/^-/, "")
-      .replaceAll(",", "")
-      .split(".");
-    const cents =
-      (negativeBefore || number.startsWith("-") ? -1 : 1) *
-      (Number(whole) * 100 + Number(fraction.padEnd(2, "0")));
-    out.push({ token, cents: Number.isSafeInteger(cents) ? cents : null });
-  }
-  return out;
-}
-
-/** Supported NZD money in text, as integer cents; validation rejects bad tokens. */
 export function moneyMentions(text: string): number[] {
-  return currencyTokens(text).flatMap((mention) =>
-    mention.cents === null ? [] : [mention.cents],
+  return numericMentions(text).flatMap(({ fact }) =>
+    fact?.kind === "cents" ? [fact.value] : [],
   );
 }
 
 export function dateMentions(text: string): string[] {
-  return [...text.matchAll(ISO_DATE)].map((m) => m[0]);
+  return numericMentions(text).flatMap(({ fact }) =>
+    fact?.kind === "date" ? [fact.value] : [],
+  );
 }
 
-/** Every money value (as cents) and date string anywhere in a record. */
-function recordFacts(
-  value: unknown,
-  keyHint = "",
-): { cents: Set<number>; dates: Set<string> } {
-  const cents = new Set<number>();
-  const dates = new Set<string>();
-  const visit = (v: unknown, key: string) => {
-    if (typeof v === "number") {
-      // Tool records state dollars; finding details use *Cents integers.
-      if (/cents$/i.test(key)) cents.add(Math.round(v));
-      else if (DOLLAR_FIELDS.has(key)) cents.add(Math.round(v * 100));
-    } else if (typeof v === "string") {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) dates.add(v);
-    } else if (Array.isArray(v)) {
-      v.forEach((x) => visit(x, key));
-    } else if (v && typeof v === "object") {
-      for (const [k, x] of Object.entries(v)) visit(x, k);
-    }
+function fieldFact(key: string, value: unknown): NumericFact | undefined {
+  if (/(?:^date$|Date$|^asOf$)/.test(key) && isBusinessDate(value))
+    return { kind: "date", value };
+  if (typeof value !== "number") return;
+  if (DOLLAR_FIELDS.has(key)) {
+    const cents = scaledInteger(String(value), 2);
+    if (cents !== null) return { kind: "cents", value: cents };
+  }
+  if (!Number.isSafeInteger(value)) return;
+  if (/cents$/i.test(key)) return { kind: "cents", value };
+  if (/bps$/i.test(key)) return { kind: "bps", value };
+  if (DAY_FIELDS.has(key)) return { kind: "days", value };
+}
+
+function recordFacts(records: EvidenceRecord[]) {
+  const values = {
+    cents: new Set<number>(),
+    bps: new Set<number>(),
+    days: new Set<number>(),
+    date: new Set<string>(),
   };
-  visit(value, keyHint);
-  return { cents, dates };
+  const identifiers = new Set<string>();
+  function visit(value: unknown, key: string) {
+    const fact = fieldFact(key, value);
+    if (fact?.kind === "date") values.date.add(fact.value);
+    else if (fact) values[fact.kind].add(fact.value);
+    if (
+      typeof value === "string" &&
+      /^(?:id|.*(?:Id|Ids)|invoiceNumber|nzbn)$/.test(key)
+    )
+      identifiers.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, key);
+    } else if (value && typeof value === "object") {
+      for (const [field, item] of Object.entries(value)) visit(item, field);
+    }
+  }
+  for (const record of records) visit(record, "");
+  return { values, identifiers };
 }
 
-/** Extracts the first JSON object from model text (handles code fences). */
+function displayFact(fact: NumericFact): string {
+  if (fact.kind === "date") return fact.value;
+  if (fact.kind === "cents") return money(fact.value);
+  if (fact.kind === "bps") {
+    const digits = String(Math.abs(fact.value)).padStart(3, "0");
+    const fraction = digits.slice(-2);
+    return `${fact.value < 0 ? "-" : ""}${digits.slice(0, -2)}${fraction === "00" ? "" : "." + fraction}%`;
+  }
+  return `${fact.value} ${Math.abs(fact.value) === 1 ? "day" : "days"}`;
+}
+
+function readFact(record: EvidenceRecord, path: string) {
+  let value: unknown = record;
+  const fields = path.split(".");
+  for (const field of fields) {
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, field))
+      return;
+    value = (value as Record<string, unknown>)[field];
+  }
+  return fieldFact(fields.at(-1)!, value);
+}
+
+function checkProse(
+  text: string,
+  label: string,
+  facts: ReturnType<typeof recordFacts>,
+  errors: string[],
+) {
+  const { values, identifiers } = facts;
+  let remainder = "";
+  let cursor = 0;
+  for (const { token, index, fact, money: isMoney } of numericMentions(text)) {
+    remainder += text.slice(cursor, index) + " ";
+    cursor = index + token.length;
+    if (!fact) {
+      errors.push(
+        `${label} contains an invalid ${isMoney ? "dollar amount" : "numeric value"}: ${token}`,
+      );
+      continue;
+    }
+    const grounded =
+      fact.kind === "date"
+        ? values.date.has(fact.value)
+        : values[fact.kind].has(fact.value);
+    if (!grounded) {
+      const display =
+        fact.kind === "cents"
+          ? money(fact.value).replaceAll(",", "")
+          : displayFact(fact);
+      errors.push(
+        `${label} states ${display}, which is not in its cited records`,
+      );
+    }
+  }
+  remainder += text.slice(cursor);
+  if (unsupportedNumber(remainder, identifiers))
+    errors.push(`${label} contains unsupported numeric or currency text`);
+  if (FORBIDDEN.test(text))
+    errors.push(
+      `${label} says something is approved or funded; the agent never approves or funds`,
+    );
+}
+
+// Extract the first JSON object from model text, including code fences.
 export function extractJson(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -105,9 +161,12 @@ export function extractJson(text: string): unknown {
   return JSON.parse(text.slice(start, end + 1));
 }
 
+// Both replay paths use the same prose checks as rendered new explanations.
+// New submissions additionally require references to exact evidence fields.
 export function validateOutput(
   raw: string,
   evidence: EvidenceRegistry,
+  mode: "stored" | "submission" = "stored",
 ): ValidationResult {
   let json: unknown;
   try {
@@ -118,7 +177,9 @@ export function validateOutput(
       errors: [`output is not valid JSON: ${(err as Error).message}`],
     };
   }
-  const parsed = AgentOutputSchema.safeParse(json);
+  const submission =
+    mode === "submission" ? AgentSubmissionSchema.safeParse(json) : undefined;
+  const parsed = submission ?? AgentOutputSchema.safeParse(json);
   if (!parsed.success) {
     return {
       ok: false,
@@ -127,105 +188,102 @@ export function validateOutput(
       ),
     };
   }
-  const out = parsed.data;
+  const { data } = parsed;
+  const out: AgentOutput = data;
   const errors: string[] = [];
-  const texts = [
-    out.summary,
-    ...out.claims.map((c) => c.text),
-    ...out.questions_for_client,
-  ];
-  for (const text of texts) {
-    for (const mention of currencyTokens(text))
-      if (mention.cents === null)
+  const getRecords = (ids: string[], label: string) => {
+    const records: EvidenceRecord[] = [];
+    for (const id of new Set(ids)) {
+      const record = evidence.get(id);
+      if (record) records.push(record);
+      else
         errors.push(
-          `output contains an invalid dollar amount: ${mention.token}`,
+          `${label} cites ${id}, which was not returned by a tool in this run`,
         );
-    if (OTHER_CURRENCY.test(text))
-      errors.push(
-        "output contains unsupported currency; only NZD amounts are supported",
-      );
-  }
-
-  const unknownIds = (ids: string[]) => ids.filter((id) => !evidence.has(id));
-  for (const id of unknownIds(out.cited_evidence_ids)) {
-    errors.push(`cited id ${id} was not returned by a tool in this run`);
-  }
-
-  out.claims.forEach((claim, i) => {
-    const missing = unknownIds(claim.evidence_ids);
-    for (const id of missing) {
-      errors.push(
-        `claim ${i + 1} cites ${id}, which was not returned by a tool in this run`,
-      );
     }
-    const cited = claim.evidence_ids
-      .filter((id) => evidence.has(id))
-      .map((id) => evidence.get(id));
-    const facts = recordFacts(cited);
-    for (const c of moneyMentions(claim.text)) {
-      if (!facts.cents.has(c)) {
-        errors.push(
-          `claim ${i + 1} states $${(c / 100).toFixed(2)}, which is not in its cited records`,
-        );
-      }
-    }
-    for (const d of dateMentions(claim.text)) {
-      if (!facts.dates.has(d)) {
-        errors.push(
-          `claim ${i + 1} states ${d}, which is not in its cited records`,
-        );
-      }
-    }
-  });
-
-  const allCited = [
-    ...new Set([
+    return records;
+  };
+  const allRecords = getRecords(
+    [
       ...out.cited_evidence_ids,
-      ...out.claims.flatMap((c) => c.evidence_ids),
-    ]),
-  ]
-    .filter((id) => evidence.has(id))
-    .map((id) => evidence.get(id));
-  const summaryFacts = recordFacts(allCited);
-  for (const c of moneyMentions(out.summary)) {
-    if (!summaryFacts.cents.has(c)) {
-      errors.push(
-        `summary states $${(c / 100).toFixed(2)}, which is not in any cited record`,
-      );
-    }
-  }
-  for (const d of dateMentions(out.summary)) {
-    if (!summaryFacts.dates.has(d)) {
-      errors.push(`summary states ${d}, which is not in any cited record`);
+      ...out.claims.flatMap((claim) => claim.evidence_ids),
+    ],
+    "output",
+  );
+  const allFacts = recordFacts(allRecords);
+  const bindings = new Map<string, { evidenceId: string; text: string }>();
+  if (submission?.success) {
+    const seen = new Set<string>();
+    for (const binding of submission.data.facts) {
+      const { ref, evidence_id: evidenceId, field } = binding;
+      const record = allRecords.find(({ id }) => id === evidenceId);
+      const fact = record && readFact(record, field);
+      if (seen.has(ref))
+        errors.push(`numeric reference {${ref}} is duplicated`);
+      else if (!fact)
+        errors.push(
+          `numeric reference {${ref}} needs a supported field from a cited record`,
+        );
+      else bindings.set(ref, { evidenceId, text: displayFact(fact) });
+      seen.add(ref);
     }
   }
 
-  // Questions are displayed too. They cannot smuggle unsupported facts past
-  // the checks applied to summaries and cited claims.
-  out.questions_for_client.forEach((question, i) => {
-    for (const c of moneyMentions(question)) {
-      if (!summaryFacts.cents.has(c)) {
+  function checkText(
+    text: string,
+    label: string,
+    records: EvidenceRecord[],
+    facts = allFacts,
+  ) {
+    if (mode === "submission") {
+      const template = text.replace(PLACEHOLDER, " ");
+      if (
+        /[{}]/.test(template) ||
+        unsupportedNumber(template, facts.identifiers)
+      ) {
         errors.push(
-          `question ${i + 1} states $${(c / 100).toFixed(2)}, which is not in any cited record`,
+          `${label} must use cited numeric references instead of literal numbers or currency`,
         );
       }
-    }
-    for (const d of dateMentions(question)) {
-      if (!summaryFacts.dates.has(d)) {
+      text = text.replace(PLACEHOLDER, (token, ref: string) => {
+        const binding = bindings.get(ref);
+        if (binding && records.some(({ id }) => id === binding.evidenceId)) {
+          return binding.text;
+        }
         errors.push(
-          `question ${i + 1} states ${d}, which is not in any cited record`,
+          `${label} uses ${token} without a binding to one of its cited records`,
         );
-      }
+        return token;
+      });
     }
-  });
-
-  if (texts.some((s) => FORBIDDEN.test(s))) {
-    errors.push(
-      "output says something is approved or funded; the agent never approves or funds",
-    );
+    checkProse(text, label, facts, errors);
+    return text;
   }
+
+  const value: AgentOutput = {
+    summary: checkText(out.summary, "summary", allRecords),
+    risk_level: out.risk_level,
+    recommendation: out.recommendation,
+    questions_for_client: out.questions_for_client.map((text, i) =>
+      checkText(text, `question ${i + 1}`, allRecords),
+    ),
+    claims: out.claims.map((claim, i) => {
+      const label = `claim ${i + 1}`;
+      const records = getRecords(claim.evidence_ids, label);
+      return {
+        ...claim,
+        text: checkText(claim.text, label, records, recordFacts(records)),
+      };
+    }),
+    cited_evidence_ids: out.cited_evidence_ids,
+  };
+
+  // The stored representation also has to fit the explanation schema after
+  // a reference expands into formatted evidence.
+  if (mode === "submission" && !AgentOutputSchema.safeParse(value).success)
+    errors.push("rendered explanation exceeds the output limits");
 
   return errors.length === 0
-    ? { ok: true, value: out }
-    : { ok: false, errors, value: out };
+    ? { ok: true, value }
+    : { ok: false, errors, value };
 }

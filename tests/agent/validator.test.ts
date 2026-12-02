@@ -312,6 +312,38 @@ describe("money evidence", () => {
 });
 
 describe("mention parsing", () => {
+  it.each([
+    "$1 000",
+    "$1\u202f000",
+    "$1\u00a0000",
+    "$1\u0085000",
+    "$1\u200b000",
+    "$1_000",
+    "$1’000",
+    "1’000 NZD",
+    "$1٫00",
+    "$1．00",
+    "$1. 000",
+    "$1, 000",
+    "$1×10^9",
+    "$1 * 10",
+    "$1 x 10",
+    "$1...00",
+    "$1.00.00",
+    "$1,00",
+    "($1.00)",
+    "−$1.00",
+    "$1 000 NZD",
+  ])("does not extract a prefix or suffix from %s", (text) => {
+    expect(moneyMentions(text)).toEqual([]);
+  });
+
+  it("reads suffix currency, signs and exact cents", () => {
+    expect(
+      moneyMentions("1,234.50 NZD, -1.05 dollars and NZD\u00a00.01!"),
+    ).toEqual([123450, -105, 1]);
+  });
+
   it("reads dollar amounts as cents", () => {
     expect(moneyMentions("$1,234.5 and $7 and $12,345.67")).toEqual([
       123450, 700, 1234567,
@@ -323,4 +355,147 @@ describe("mention parsing", () => {
       "2026-10-02",
     ]);
   });
+});
+
+describe("numeric claims in visible prose", () => {
+  const evidence = new EvidenceRegistry("cli_1");
+  evidence.add({
+    id: "inv_123",
+    clientId: "cli_1",
+    amountCents: 100,
+    invoiceNumber: "INV-2026-0042",
+    relatedId: "1",
+    issueDate: "2026-10-01",
+  });
+  evidence.add({
+    id: "incident_1",
+    clientId: "cli_1",
+    measured: { shareBps: 975, daysOverdue: 42, outstandingCents: -100 },
+  });
+
+  function withText(text: string, field: "summary" | "claim" | "question") {
+    return validateOutput(
+      JSON.stringify({
+        ...good,
+        summary: field === "summary" ? text : "Review the balance.",
+        claims: [
+          {
+            text: field === "claim" ? text : "Review the invoice.",
+            evidence_ids: ["inv_123", "incident_1"],
+          },
+        ],
+        questions_for_client: field === "question" ? [text] : [],
+        cited_evidence_ids: ["inv_123", "incident_1"],
+      }),
+      evidence,
+    );
+  }
+
+  it.each([
+    "Balance $1 000",
+    "Balance $1\u202f000",
+    "Balance $1_000",
+    "Balance $1×10^9",
+    "Balance 999,999.00 NZD outstanding",
+    "The debtor owes 45000 dollars",
+    "Balance 1 USD",
+    "Balance $١",
+    "Balance 1",
+    "Balance one million dollars",
+    "Balance KRW $1.00",
+    "Balance US $1.00",
+    "Concentration is 97% of the book",
+    "Concentration is 9.7501 percent of the book",
+    "Overdue by 400 days",
+    "Overdue by forty-two days",
+    "Issued on 1 October 2025",
+    "Issued on 01/10/2026",
+    "Issued on 31 September 2026",
+    "The amount is $inv_123",
+  ])("rejects unsupported or ungrounded prose on every surface: %s", (text) => {
+    for (const field of ["summary", "claim", "question"] as const) {
+      expect(withText(text, field).ok).toBe(false);
+    }
+  });
+
+  it.each([
+    "Balance 1.00 NZD, for invoice INV-2026-0042 (inv_123).",
+    "Concentration is 9.75% of the book.",
+    "Concentration is 9.75 percent of the book.",
+    "The invoice is 42 days overdue.",
+    "The invoice is 42-days overdue.",
+    "Issued on 1 October 2026.",
+    "Issued October 1, 2026.",
+  ])("accepts a grounded value on every surface: %s", (text) => {
+    for (const field of ["summary", "claim", "question"] as const) {
+      expect(withText(text, field).ok).toBe(true);
+    }
+  });
+
+  it("does not borrow a numeric fact from a record another claim cited", () => {
+    const output = {
+      ...good,
+      summary: "Concentration is 9.75% of the book.",
+      claims: [
+        { text: "Concentration is 9.75%.", evidence_ids: ["inv_123"] },
+        { text: "Review the incident.", evidence_ids: ["incident_1"] },
+      ],
+      questions_for_client: [],
+      cited_evidence_ids: ["inv_123", "incident_1"],
+    };
+    expect(validateOutput(JSON.stringify(output), evidence)).toMatchObject({
+      ok: false,
+      errors: [expect.stringMatching(/claim 1.*9\.75%/)],
+    });
+  });
+
+  const submission = {
+    ...good,
+    summary: "Balance {balance} and concentration {share}.",
+    claims: [{ text: "Overdue by {late}.", evidence_ids: ["incident_1"] }],
+    questions_for_client: ["Can you confirm it was issued on {issued}?"],
+    cited_evidence_ids: ["inv_123", "incident_1"],
+    facts: [
+      { ref: "balance", evidence_id: "inv_123", field: "amountCents" },
+      { ref: "share", evidence_id: "incident_1", field: "measured.shareBps" },
+      { ref: "late", evidence_id: "incident_1", field: "measured.daysOverdue" },
+      { ref: "issued", evidence_id: "inv_123", field: "issueDate" },
+    ],
+  };
+  const submit = (out: unknown) =>
+    validateOutput(JSON.stringify(out), evidence, "submission");
+
+  it("formats cited fields on all surfaces, including nested shares and day counts", () => {
+    expect(submit(submission)).toMatchObject({
+      ok: true,
+      value: {
+        summary: "Balance $1.00 and concentration 9.75%.",
+        claims: [{ text: "Overdue by 42 days." }],
+        questions_for_client: ["Can you confirm it was issued on 2026-10-01?"],
+      },
+    });
+  });
+
+  it.each([
+    { summary: "Concentration is 9.75%." },
+    { summary: "Amount for invoice 1 dollars." },
+    { claims: [{ text: "Overdue by 42 days.", evidence_ids: ["incident_1"] }] },
+    { questions_for_client: ["Was this issued 1 October 2026?"] },
+    { summary: "Balance {balance} million." },
+    { summary: "Balance -{balance}." },
+    { summary: "Balance −{balance}." },
+    { summary: "Balance {unknown}." },
+    { claims: [{ text: "Overdue by {late}.", evidence_ids: ["inv_123"] }] },
+    { facts: [...submission.facts, ...submission.facts.slice(0, 1)] },
+    {
+      facts: [
+        { ref: "balance", evidence_id: "inv_123", field: "invoiceNumber" },
+      ],
+    },
+  ])(
+    "rejects unbound literals, altered numbers or invalid bindings %#",
+    (patch) => {
+      expect(submit({ ...submission, ...patch }).ok).toBe(false);
+    },
+  );
 });

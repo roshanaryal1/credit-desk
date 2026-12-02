@@ -80,6 +80,7 @@ const obeying = () => ({
     },
   ],
   cited_evidence_ids: [invoiceId],
+  facts: [],
 });
 
 describe("prompt injection through source records (#204)", () => {
