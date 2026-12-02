@@ -358,17 +358,22 @@ it("replays a schema-4 snapshot recorded before the override marker", async () =
     ).filter(([key]) => key !== "highRiskOverride"),
   );
   const canonical = canonicalJson({ ...beforeMarker, schemaVersion: 4 });
-  await db.insert(t.decisionSnapshots).values({
-    decisionId: decision.id,
-    canonicalJson: canonical,
-    sha256: sha256(canonical),
-    prevSha256: null,
-    schemaVersion: 4,
+  await db.transaction(async (tx) => {
+    // Restore a historical v4 row; new writes must use v5 (migration 0009).
+    await tx.execute(sql`set local session_replication_role = replica`);
+    await tx.insert(t.decisionSnapshots).values({
+      decisionId: decision.id,
+      canonicalJson: canonical,
+      sha256: sha256(canonical),
+      prevSha256: null,
+      schemaVersion: 4,
+    });
   });
   const replay = await loadReplay(decision.id);
-  expect(replay?.frozen.schemaVersion).toBe(4);
-  expect(replay?.frozen.highRiskOverride).toBeUndefined();
-  expect(replay?.frozen.decision.reason).toBe("");
+  expect(replay?.frozen).not.toBeNull();
+  expect(replay?.frozen?.schemaVersion).toBe(4);
+  expect(replay?.frozen?.highRiskOverride).toBeUndefined();
+  expect(replay?.frozen?.decision.reason).toBe("");
   expect(replay?.verification).toEqual({
     checksumMatches: true,
     chainMatches: true,
