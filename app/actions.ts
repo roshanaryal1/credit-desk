@@ -47,16 +47,19 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * Persistent write budget for synthetic decisions and incident notes (#217):
- * public analyst sessions can write, so each write is counted per session,
- * per address and across the app before anything is saved.
+ * public analyst sessions can write, so each write is counted per session
+ * and per address before anything is saved.
  */
 async function takeWriteBudget(sessionId: string): Promise<boolean> {
   const ip = clientIp(await headers());
-  return takeAll(await getDb(), [
-    { key: `write:session:${sessionId}`, max: 60, windowMs: HOUR },
-    { key: `write:ip:${ip}`, max: 120, windowMs: HOUR },
-    { key: "write:global", max: 2000, windowMs: 24 * HOUR },
-  ]);
+  return takeAll(
+    await getDb(),
+    [
+      { key: `write:session:${sessionId}`, max: 60, windowMs: HOUR },
+      { key: `write:ip:${ip}`, max: 120, windowMs: HOUR },
+    ],
+    "write",
+  );
 }
 const WRITE_LIMITED =
   "Write limit reached for this demo session. Try again later.";

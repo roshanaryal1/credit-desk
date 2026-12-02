@@ -46,8 +46,12 @@ import {
 
 // Replace request context and cache invalidation. All SQL and domain functions
 // execute against the same PGlite connection after SET ROLE.
+const afterResponse = vi.hoisted(() => [] as (() => Promise<void>)[]);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/server", () => ({
+  after: (callback: () => Promise<void>) => afterResponse.push(callback),
+}));
 vi.mock("@/lib/demo-session", () => ({
   canPerformDemoWrite: async () => true,
 }));
@@ -223,6 +227,9 @@ describe("versioned runtime grants", () => {
         (row) => row.action === "INCIDENT_ACKNOWLEDGED",
       ),
     ).toBe(true);
+    expect(afterResponse).toHaveLength(1);
+    await afterResponse[0]();
+    expect(await hitsSince(db, "rate-usage:write", 60_000)).toBe(1);
   });
 
   it("persists checkpoint upserts and the sync lease, failure and completion paths", async () => {
