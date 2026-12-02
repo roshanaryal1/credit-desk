@@ -92,6 +92,17 @@ afterAll(async () => {
 });
 
 describe("versioned runtime grants", () => {
+  it.each(["labels", "watch_labels"])(
+    "denies reading public.%s",
+    async (table) => {
+      await expect(
+        db.execute(sql`SELECT 1 FROM public.${sql.identifier(table)} LIMIT 1`),
+      ).rejects.toMatchObject({
+        cause: { code: "42501" },
+      });
+    },
+  );
+
   it("stores findings, agent evidence, exposure and a decision", async () => {
     const results = await runAllBatches(db);
     const invoiceId = results.find((r) => r.findings.length > 0)!.invoiceId;

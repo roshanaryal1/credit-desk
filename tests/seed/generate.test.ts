@@ -3,12 +3,23 @@ import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
 
 import { addDays, daysBetween } from "@/lib/dates";
-import { createMemoryDb } from "@/lib/db/client";
+import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import { DEMO_TODAY, HISTORY_DAYS } from "@/lib/demo";
 import { DEV_PARAMS, HOLDOUT_PARAMS, generate } from "@/lib/seed/generate";
 import { gs1CheckDigit } from "@/lib/seed/names";
 import { replaceDataset, summarise, writeDataset } from "@/lib/seed/write";
+
+async function expectTruncateGuards(db: Db) {
+  for (const table of t.APPEND_ONLY_TABLES) {
+    // CASCADE reaches the trigger even when another table has an inbound FK.
+    await expect(
+      db.execute(sql`TRUNCATE public.${sql.identifier(table)} CASCADE`),
+    ).rejects.toMatchObject({
+      cause: { code: "P0001", message: `table ${table} is append-only` },
+    });
+  }
+}
 
 describe("synthetic data generator", () => {
   const dev = generate(DEV_PARAMS);
@@ -232,9 +243,7 @@ describe("synthetic data generator", () => {
     expect(lockIndex).toBeLessThan(liveCountIndex);
     expect(liveCountIndex).toBeLessThan(disableIndex);
     expect(await db.select().from(t.decisions)).toEqual([]);
-    await expect(
-      db.execute(sql`TRUNCATE public.decisions CASCADE`),
-    ).rejects.toMatchObject(appendOnly);
+    await expectTruncateGuards(db);
   }, 60_000);
 
   it("rolls back an entire reset when a later insert fails", async () => {
@@ -252,6 +261,7 @@ describe("synthetic data generator", () => {
     expect(after?.n).toBe(before?.n);
     const [clients] = await db.select({ n: count() }).from(t.clients);
     expect(clients?.n).toBe(dev.clients.length);
+    await expectTruncateGuards(db);
   }, 60_000);
 
   it("writes to the database with matching row counts", async () => {

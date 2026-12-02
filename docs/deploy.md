@@ -30,6 +30,7 @@ The seed temporarily disables each named truncate trigger in the same
 transaction as the reset. PostgreSQL requires ownership to alter these
 triggers and rolls back the changes if the transaction fails. If the reset
 cannot immediately lock its tables, retry after database activity has cleared.
+See [ADR 0021](adr/0021-database-roles-and-reseed.md) for the rationale.
 
 After migration, use psql 15 or later to connect to the database as its owner.
 On a database branch where the runtime role is absent, create it with SQL so
@@ -129,8 +130,11 @@ routine deployment. Run `npm run demo:preflight -- --target=production` with the
 explicit target connection provided through the approved secret mechanism.
 
 The commands below are for a **new, empty, fictional-only database** after
-explicit migration and seed authorization. `seed` replaces data. Keep the
-target connection out of `.env.local` and command history:
+explicit migration and seed authorization. `seed` replaces data. Set
+`DATABASE_URL` in the operator job to the target branch's direct table-owner
+connection string. Keep it out of `.env.local` and command history. Use the
+owner connection for `simulate` because it reads the evaluation ground truth
+in `public.labels`, which the deployed `credit_desk_app` role cannot read.
 
 ```bash
 npm run db:migrate

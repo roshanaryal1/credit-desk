@@ -15,6 +15,7 @@ GRANT USAGE ON SCHEMA public TO credit_desk_app;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM credit_desk_app;
 
 -- Portfolio source records are read by runtime queries and tools.
+-- labels and watch_labels are operator-only evaluation ground truth (ADR 0021).
 GRANT SELECT ON public.clients, public.debtors, public.batches, public.invoices,
   public.ledger_entries, public.ledger_status_events, public.credit_notes,
   public.bank_transactions, public.receipt_allocations, public.debtor_payments,
