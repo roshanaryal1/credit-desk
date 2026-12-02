@@ -57,6 +57,20 @@
       "when": 1793073348109,
       "tag": "0007_verified_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795762240665,
+      "tag": "0008_chain_link_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796093035877,
+      "tag": "0009_snapshot_write_cutover",
+      "breakpoints": true
     }
   ]
 }

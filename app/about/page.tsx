@@ -21,7 +21,7 @@ const LAYERS = [
   },
   {
     name: "Snapshot",
-    body: "Saves the decision with its findings, evidence and any validated explanation available at decision time as canonical JSON with a SHA-256 checksum. Replay shows that saved record rather than recreating the analyst's screen: it can include agent output withheld in shadow mode, and legacy explanations carry reconstructed evidence, not an original tool transcript. Each snapshot records the previous one's checksum, but that link is not yet covered by the hash, so it does not stop someone with database access from rewriting history.",
+    body: "Saves the decision with its findings, evidence and any validated explanation available at decision time as canonical JSON with a SHA-256 checksum. Replay shows that saved record rather than recreating the analyst's screen: it can include agent output withheld in shadow mode, and legacy explanations carry reconstructed evidence, not an original tool transcript. Each new snapshot's checksum also covers the previous one's, so changing an old record breaks every later checksum. Someone with full database write access could still recompute the whole chain, because the latest checksum is not yet recorded anywhere outside the database.",
   },
 ];
 

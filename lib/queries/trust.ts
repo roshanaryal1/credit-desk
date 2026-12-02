@@ -5,7 +5,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import type { DecisionRecord, Recommendation } from "@/lib/trust/agreement";
-import { verifySnapshot } from "@/lib/trust/snapshot";
+import { readVerifiedSnapshot } from "@/lib/trust/snapshot";
 
 /** All decisions as agreement records, in decision order. */
 export async function decisionRecords(): Promise<DecisionRecord[]> {
@@ -50,16 +50,13 @@ export async function decisionRecords(): Promise<DecisionRecord[]> {
 /** A stored snapshot, parsed, with its checksum and chain verification. */
 export async function loadReplay(decisionId: string) {
   const db = await getDb();
-  const [snap] = await db
-    .select()
-    .from(t.decisionSnapshots)
-    .where(eq(t.decisionSnapshots.decisionId, decisionId));
-  if (!snap) return null;
-  const verification = await verifySnapshot(db, decisionId);
+  const result = await readVerifiedSnapshot(db, decisionId);
+  if (!result) return null;
   return {
-    snap,
-    verification: verification!,
-    frozen: JSON.parse(snap.canonicalJson) as FrozenSnapshot,
+    ...result,
+    frozen: result.verification.checksumMatches
+      ? (JSON.parse(result.snap.canonicalJson) as FrozenSnapshot)
+      : null,
   };
 }
 

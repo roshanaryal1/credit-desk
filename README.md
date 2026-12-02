@@ -145,7 +145,7 @@ flowchart LR
 | Checks | `lib/checks/` | Pure functions, thresholds in `config.ts` with `CONFIG_VERSION`; context built as of the submission date (ADR 0006) |
 | Watch | `lib/watch/` | Pure functions over the book as of a date; idempotent runner with incident lifecycle |
 | Agent | `lib/agent/` | OpenAI-compatible client (Groq by default), scoped tools, `submit_explanation` tool, citation validator, versioned prompts (ADR 0002, 0003) |
-| Trust | `lib/trust/` | Shadow-mode eligibility, kappa and Wilson intervals, canonical-JSON snapshots with a SHA-256 checksum and a stored link to the previous snapshot; the link is not yet inside the hash, so the chain is not tamper-evident ([#233](https://github.com/roshanaryal1/credit-desk/issues/233)) (ADR 0004, 0005) |
+| Trust | `lib/trust/` | Shadow-mode eligibility, kappa and Wilson intervals, canonical-JSON snapshots whose SHA-256 checksum also covers the previous snapshot's, so a rewrite breaks every later checksum; the chain head is not yet anchored outside the database ([#233](https://github.com/roshanaryal1/credit-desk/issues/233)) (ADR 0004, 0005, 0020) |
 | Data | `lib/db/`, `lib/seed/` | Drizzle schema with append-only triggers; deterministic 90-day generator with reference labels |
 | App | `app/`, `components/` | Next.js 16 App Router, Tailwind, shadcn/ui; password gate in `proxy.ts` |
 

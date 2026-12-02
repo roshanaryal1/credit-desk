@@ -43,30 +43,35 @@ async function Replay({
   const data = await loadReplay(id);
   if (!data) notFound();
   const { snap, verification, frozen } = data;
-  const ctx = frozen.checkContext;
-  const changes = await changesSince(frozen);
   const ok = verification.checksumMatches && verification.chainMatches;
 
+  const checksum = (
+    <div
+      className={`rounded-md border px-4 py-3 text-sm ${ok ? "bg-status-clear-bg text-status-clear" : "bg-status-high-bg text-status-high"}`}
+    >
+      <p className="font-medium">
+        {ok ? "Checksum matches" : "Checksum does not match"}
+      </p>
+      <p className="mt-1 break-all">
+        SHA-256 {snap.sha256}
+        {snap.prevSha256
+          ? `, chained to ${snap.prevSha256.slice(0, 16)}...`
+          : ", first in the chain"}
+      </p>
+      <p className="mt-1 text-xs opacity-80">
+        The checksum detects accidental or casual changes to this record. It
+        does not stop someone with full database access; production would anchor
+        hashes outside the database.
+      </p>
+    </div>
+  );
+  if (!frozen) return checksum;
+
+  const ctx = frozen.checkContext;
+  const changes = await changesSince(frozen);
   return (
     <>
-      <div
-        className={`rounded-md border px-4 py-3 text-sm ${ok ? "bg-status-clear-bg text-status-clear" : "bg-status-high-bg text-status-high"}`}
-      >
-        <p className="font-medium">
-          {ok ? "Checksum matches" : "Checksum does not match"}
-        </p>
-        <p className="mt-1 break-all">
-          SHA-256 {snap.sha256}
-          {snap.prevSha256
-            ? `, chained to ${snap.prevSha256.slice(0, 16)}...`
-            : ", first in the chain"}
-        </p>
-        <p className="mt-1 text-xs opacity-80">
-          The checksum detects accidental or casual changes to this record. It
-          does not stop someone with full database access; production would
-          anchor hashes outside the database.
-        </p>
-      </div>
+      {checksum}
 
       <Section title="The decision">
         <p className="text-sm">

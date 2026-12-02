@@ -79,7 +79,8 @@ describe("saving a decision", () => {
       .select()
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, res.decisionId));
-    expect(snap?.sha256).toBe(sha256(snap!.canonicalJson));
+    expect(snap?.prevSha256).toBeNull();
+    expect(snap?.sha256).toBe(sha256(`v5\n\n${snap!.canonicalJson}`));
     expect(await verifySnapshot(db, res.decisionId)).toEqual({
       checksumMatches: true,
       chainMatches: true,
@@ -105,22 +106,31 @@ describe("saving a decision", () => {
     await db.execute(
       sql`alter table decision_snapshots disable trigger decision_snapshots_append_only`,
     );
-    await db.execute(
-      sql`update decision_snapshots set prev_sha256 = null where decision_id = ${c.decisionId}`,
-    );
-    expect((await verifySnapshot(db, c.decisionId))?.chainMatches).toBe(false);
+    // Severing (a second genesis) or redirecting to a hash that already has a
+    // successor would fork the chain; the database refuses both (#233).
+    await expect(
+      db.execute(
+        sql`update decision_snapshots set prev_sha256 = null where decision_id = ${c.decisionId}`,
+      ),
+    ).rejects.toThrow();
     const [sa] = await db
       .select()
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, a.decisionId));
+    await expect(
+      db.execute(
+        sql`update decision_snapshots set prev_sha256 = ${sa!.sha256} where decision_id = ${c.decisionId}`,
+      ),
+    ).rejects.toThrow();
+    // A link to a hash that is not the previous snapshot is still caught.
     await db.execute(
-      sql`update decision_snapshots set prev_sha256 = ${sa!.sha256} where decision_id = ${c.decisionId}`,
+      sql`update decision_snapshots set prev_sha256 = ${"f".repeat(64)} where decision_id = ${c.decisionId}`,
     );
     expect((await verifySnapshot(db, c.decisionId))?.chainMatches).toBe(false);
     await db.execute(
       sql`alter table decision_snapshots enable trigger decision_snapshots_append_only`,
     );
-    expect((await verifySnapshot(db, b.decisionId))?.chainMatches).toBe(true);
+    expect((await verifySnapshot(db, b.decisionId))?.chainMatches).toBe(false);
   });
 
   it("chains each snapshot to the previous one", async () => {
@@ -136,6 +146,7 @@ describe("saving a decision", () => {
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, b.decisionId));
     expect(sb?.prevSha256).toBe(sa?.sha256);
+    expect(sb?.sha256).toBe(sha256(`v5\n${sa!.sha256}\n${sb!.canonicalJson}`));
   });
 
   it("saves a double submit once", async () => {
@@ -311,7 +322,7 @@ describe("saving a decision", () => {
       .from(t.decisionSnapshots)
       .where(eq(t.decisionSnapshots.decisionId, res.decisionId));
     const frozen = JSON.parse(snap!.canonicalJson);
-    expect(frozen.schemaVersion).toBe(4);
+    expect(frozen.schemaVersion).toBe(5);
     expect(frozen.citedRecords[bank!.id]).toMatchObject({
       id: bank!.id,
       amountCents: bank!.amountCents,

@@ -266,7 +266,7 @@ describe("reviewed financial state (#182)", () => {
     if (!result.ok) throw Error(result.message);
     const [snapshot] = await db.select().from(t.decisionSnapshots);
     const frozen = JSON.parse(snapshot.canonicalJson);
-    expect(frozen.schemaVersion).toBe(4);
+    expect(frozen.schemaVersion).toBe(5);
     expect(sha256(canonicalJson(frozen.reviewedState))).toBe(
       panel?.reviewVersion,
     );
@@ -384,12 +384,16 @@ describe("full submission UUID decision IDs (#185)", () => {
       ),
     );
     const canonical = canonicalJson({ ...oldShape, schemaVersion: 3 });
-    await db.insert(t.decisionSnapshots).values({
-      decisionId: historicalId,
-      canonicalJson: canonical,
-      sha256: sha256(canonical),
-      prevSha256: null,
-      schemaVersion: 3,
+    // Restore a pre-cutover fixture into this already migrated test database.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local session_replication_role = replica`);
+      await tx.insert(t.decisionSnapshots).values({
+        decisionId: historicalId,
+        canonicalJson: canonical,
+        sha256: sha256(canonical),
+        prevSha256: null,
+        schemaVersion: 3,
+      });
     });
     expect(
       await saveDecision(db, submitted, analyst, { codeSha: "test" }),
@@ -400,29 +404,35 @@ describe("full submission UUID decision IDs (#185)", () => {
   }, 90000);
 });
 
-it("retries a real database serialization abort without duplicating history", async () => {
-  const submitted = await input();
-  await db.execute(sql`create sequence review_conflict_attempts`);
-  await db.execute(
-    sql`create function serialize_review_insert() returns trigger language plpgsql as $$ begin if nextval('review_conflict_attempts') = 1 then raise exception using errcode = '40001', message = 'Synthetic serialization conflict'; end if; return new; end $$`,
-  );
-  await db.execute(
-    sql`create trigger serialize_review_insert before insert on decisions for each row execute function serialize_review_insert()`,
-  );
-  expect(
-    (await saveDecision(db, submitted, analyst, { codeSha: "test" })).ok,
-  ).toBe(true);
-  expect(await db.select().from(t.decisions)).toHaveLength(1);
-  expect(await db.select().from(t.decisionSnapshots)).toHaveLength(1);
-  expect(await db.select().from(t.auditEvents)).toHaveLength(1);
-  expect(
-    (
-      await db.execute<{ last_value: number }>(
-        sql`select last_value from review_conflict_attempts`,
-      )
-    ).rows[0].last_value,
-  ).toBe(2);
-}, 90000);
+it.each(["40001", "23505"] as const)(
+  "retries a database conflict %s without duplicating history",
+  async (code) => {
+    const submitted = await input();
+    await db.execute(sql`create sequence review_conflict_attempts`);
+    await db.execute(
+      sql.raw(
+        `create function serialize_review_insert() returns trigger language plpgsql as $$ begin if nextval('review_conflict_attempts') = 1 then raise exception using errcode = '${code}', constraint = 'decision_snapshots_prev_sha256_uq', message = 'Synthetic serialization conflict'; end if; return new; end $$`,
+      ),
+    );
+    await db.execute(
+      sql`create trigger serialize_review_insert before insert on decision_snapshots for each row execute function serialize_review_insert()`,
+    );
+    expect(
+      (await saveDecision(db, submitted, analyst, { codeSha: "test" })).ok,
+    ).toBe(true);
+    expect(await db.select().from(t.decisions)).toHaveLength(1);
+    expect(await db.select().from(t.decisionSnapshots)).toHaveLength(1);
+    expect(await db.select().from(t.auditEvents)).toHaveLength(1);
+    expect(
+      (
+        await db.execute<{ last_value: number }>(
+          sql`select last_value from review_conflict_attempts`,
+        )
+      ).rows[0].last_value,
+    ).toBe(2);
+  },
+  90000,
+);
 
 it("fails closed after the bounded serialization retry budget", async () => {
   const submitted = await input();
