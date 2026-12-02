@@ -137,6 +137,7 @@ describe("versioned runtime grants", () => {
                       },
                     ],
                     cited_evidence_ids: [invoiceId],
+                    facts: [],
                   }),
             ...(calls === 1
               ? {

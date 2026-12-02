@@ -70,6 +70,7 @@ function model(
           },
         ],
         cited_evidence_ids: [invoice.id],
+        facts: [],
       };
       return {
         message:

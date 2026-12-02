@@ -57,17 +57,24 @@ describe("incident agent", () => {
       () => call("get_incident", { incident_id: incident!.id }),
       () =>
         call("submit_explanation", {
-          summary: `Incident first detected ${incident!.firstDetectedDate}.`,
+          summary: "Incident first detected {detected}.",
           risk_level: "high",
           recommendation: "REQUEST_INFO",
           questions_for_client: ["When will the debtor pay?"],
           claims: [
             {
-              text: `First detected ${incident!.firstDetectedDate}.`,
+              text: "First detected {detected}.",
               evidence_ids: [incident!.id],
             },
           ],
           cited_evidence_ids: [incident!.id],
+          facts: [
+            {
+              ref: "detected",
+              evidence_id: incident!.id,
+              field: "firstDetectedDate",
+            },
+          ],
         }),
     ]);
     const out = await runAgentForIncident(db, llm, incident!.id, {
