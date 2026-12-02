@@ -47,3 +47,35 @@ The migration fails if existing data already contains a fork (two rows with
 the same `prev_sha256`, or more than one genesis). The global decision lock
 makes that unlikely; if it happens, the data needs investigating, not the
 constraint removing.
+
+## Production cutover
+
+Schedule a maintenance window for migrations 0008 and 0009. Drain decision
+writers and pause replay reads. Migration 0008 builds both indexes inside the
+migration transaction. Snapshot writes are blocked during the builds, and
+the unique constraint takes an exclusive table lock that also blocks reads
+until commit. Allow time for both builds at the production table size.
+
+Before migrating, run the following query with writers drained. It must return
+zero rows, including for the null genesis predecessor. If it finds duplicates,
+stop and investigate the existing history without rewriting it.
+
+```sql
+SELECT prev_sha256, count(*)
+FROM decision_snapshots
+GROUP BY prev_sha256
+HAVING count(*) > 1;
+```
+
+Both migrations set a five-second lock acquisition timeout. If a lock times
+out, let the transaction roll back, clear the blocking workload, and rerun the
+migration in the window. Migration 0009 installs an insert trigger that accepts
+only v5 with correctly formatted hashes. Existing v1 through v4 rows remain
+readable. Resume writes with v5-capable instances only. A rollback to a legacy
+writer requires pausing decision submissions.
+
+Verification checks the frozen decision ID and schema version against the row.
+A legacy row following v5 is a link failure. The full scan uses one read-only
+repeatable-read transaction and keeps the database timestamp precision across pages.
+Each append uses the later of the database clock and one microsecond after
+the locked head, so clock adjustments preserve insertion order.
