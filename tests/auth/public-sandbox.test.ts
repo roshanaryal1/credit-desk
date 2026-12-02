@@ -347,10 +347,9 @@ it("keeps refreshed explanations, original evidence and exposure in the requesti
           risk_level: "medium",
           recommendation: "HOLD",
           questions_for_client: [],
-          claims: [
-            { text: "Face value $1,000.00.", evidence_ids: [invoiceId] },
-          ],
+          claims: [{ text: "Face value {face}.", evidence_ids: [invoiceId] }],
           cited_evidence_ids: [invoiceId],
+          facts: [{ ref: "face", evidence_id: invoiceId, field: "amount" }],
         }),
       },
       tokensIn: 10,
