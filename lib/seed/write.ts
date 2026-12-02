@@ -54,13 +54,22 @@ export async function writeDataset(db: SeedWriter, ds: Dataset): Promise<void> {
  * Replace all demo data as one transaction. A failed insert or aborted seed
  * rolls back the TRUNCATE, keeping the previous dataset intact.
  */
-const IDENTITY_TABLES = new Set(["users", "user_roles", "auth_sessions"]);
+const IDENTITY_TABLES = new Set([
+  "users",
+  "user_roles",
+  "auth_sessions",
+  "user_access_requests",
+]);
 
 const IDENTITY_AUDIT_ACTIONS = [
   "SIGN_IN",
   "SESSION_REVOKED",
   "USER_PROVISIONED",
   "USER_ACCESS_CHANGED",
+  "USER_ACCESS_REQUESTED",
+  "USER_ACCESS_REQUEST_SUPERSEDED",
+  "USER_SELF_ACCESS_CHANGE",
+  "USER_ACCESS_CONFLICT_REMOVED",
   "USER_ENABLED",
   "USER_DISABLED",
 ];

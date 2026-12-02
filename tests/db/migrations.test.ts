@@ -28,7 +28,7 @@ it("upgrades the v1 journal without losing records or append-only protection", a
       "0010_append_only_decisions_and_truncate",
     ]);
     await mkdir(path.join(folder, "meta"));
-    for (const entry of entries.slice(0, cutover + 1))
+    for (const entry of entries.slice(0, cutover + 2))
       await cp(
         path.join(MIGRATIONS_FOLDER, `${entry.tag}.sql`),
         path.join(folder, `${entry.tag}.sql`),
@@ -52,6 +52,28 @@ it("upgrades the v1 journal without losing records or append-only protection", a
     });
     // Run the append-only migration against a database already on the cutover.
     await migrateThrough(cutover + 1);
+    await migrateThrough(cutover + 2);
+    await db.insert(schema.users).values([
+      {
+        id: "legacy-admin",
+        tenantId: "test",
+        email: "admin@test.invalid",
+        displayName: "Admin",
+      },
+      {
+        id: "legacy-credit",
+        tenantId: "test",
+        email: "credit@test.invalid",
+        displayName: "Credit",
+      },
+    ]);
+    await db.insert(schema.userRoles).values([
+      { userId: "legacy-admin", role: "ADMIN" },
+      { userId: "legacy-admin", role: "ANALYST" },
+      { userId: "legacy-admin", role: "CHECKER" },
+      { userId: "legacy-admin", role: "AUDITOR" },
+      { userId: "legacy-credit", role: "CHECKER" },
+    ]);
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
     const { rows } = await client.query<{ hash: string }>(
@@ -62,7 +84,27 @@ it("upgrades the v1 journal without losing records or append-only protection", a
         ({ hash }) => hash,
       ),
     );
-    expect(await db.select().from(schema.auditEvents)).toHaveLength(1);
+    expect(await db.select().from(schema.auditEvents)).toHaveLength(2);
+    expect(await db.select().from(schema.userRoles)).toEqual(
+      expect.arrayContaining([
+        { userId: "legacy-admin", role: "ADMIN" },
+        { userId: "legacy-admin", role: "AUDITOR" },
+        { userId: "legacy-credit", role: "CHECKER" },
+      ]),
+    );
+    expect(await db.select().from(schema.userRoles)).toHaveLength(3);
+    expect(
+      await db
+        .select()
+        .from(schema.auditEvents)
+        .where(eq(schema.auditEvents.action, "USER_ACCESS_CONFLICT_REMOVED")),
+    ).toMatchObject([
+      {
+        actor: "system:identity-migration",
+        entityId: "legacy-admin",
+        payload: { removedRoles: ["ANALYST", "CHECKER"] },
+      },
+    ]);
     expect(await db.select().from(schema.ingestionEvents)).toEqual([]);
     expect(await db.select().from(schema.ingestionSyncJobs)).toEqual([]);
     expect(await db.select().from(schema.creditCaseEvents)).toEqual([]);

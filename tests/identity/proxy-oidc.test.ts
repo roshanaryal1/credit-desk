@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
-import { provisionUser } from "@/lib/identity/admin";
+import {
+  approveAccess,
+  bootstrapAdministrator,
+  provisionUser,
+  type Admin,
+} from "@/lib/identity/admin";
 import { bindUser, createSession, revokeSessions } from "@/lib/identity/store";
 import { SESSION_COOKIE } from "@/lib/identity/tokens";
 import { proxy } from "@/proxy";
@@ -14,6 +19,8 @@ const holder = () =>
     .__creditDeskDb;
 const TENANT = "bank-test";
 let db: Db;
+let admin: Admin;
+let reviewer: Admin;
 const tokens: Record<string, string> = {};
 
 async function user(
@@ -22,14 +29,16 @@ async function user(
   clientIds: string[],
   mfa = true,
 ) {
-  const admin = { userId: "usr_seedadmin", tenantId: TENANT };
   const r = await provisionUser(db, admin, {
     email: `${key}@bank.test`,
     displayName: key,
     roles,
     clientIds,
   });
-  if (!r.ok) throw new Error(r.message);
+  if (!r.ok || !r.pending) throw new Error("Expected pending user access");
+  expect(await approveAccess(db, reviewer, r.requestId)).toMatchObject({
+    ok: true,
+  });
   await bindUser(db, TENANT, {
     issuer: "https://idp.bank.test",
     subject: key,
@@ -85,6 +94,18 @@ beforeAll(async () => {
       status: "PENDING",
     },
   ]);
+  const first = await bootstrapAdministrator(db, TENANT, {
+    email: "setup-admin@bank.test",
+    displayName: "Setup admin",
+  });
+  const second = await bootstrapAdministrator(db, TENANT, {
+    email: "setup-reviewer@bank.test",
+    displayName: "Setup reviewer",
+  });
+  if (!first.ok || !second.ok)
+    throw new Error("Expected two bootstrap administrators");
+  admin = { userId: first.userId, tenantId: TENANT };
+  reviewer = { userId: second.userId, tenantId: TENANT };
   await user("analyst", ["ANALYST"], ["cli_a"]);
   await user("checker", ["CHECKER"], ["cli_a", "cli_b"]);
   await user("admin", ["ADMIN"], []);

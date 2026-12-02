@@ -34,7 +34,8 @@ GRANT SELECT, INSERT, UPDATE ON public.incidents, public.credit_cases,
 
 -- Sign-in, revocation and user administration.
 GRANT SELECT, INSERT, UPDATE ON public.users, public.auth_sessions TO credit_desk_app;
-GRANT SELECT, INSERT, DELETE ON public.user_roles, public.user_client_grants TO credit_desk_app;
+GRANT SELECT, INSERT, DELETE ON public.user_roles, public.user_client_grants,
+  public.user_access_requests TO credit_desk_app;
 
 -- Current IDs are application-generated. The schema has no sequences.
 COMMIT;

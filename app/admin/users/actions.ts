@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import {
   AccessInput,
+  approveAccess,
   NewUserInput,
   provisionUser,
   setUserActive,
@@ -33,6 +34,7 @@ const DENIED: AdminState = {
   message: "Administrator access with multi-factor sign-in is required.",
 };
 const UserId = z.string().regex(/^usr_[A-Za-z0-9_-]{6,40}$/);
+const AccessRequestId = z.string().regex(/^acr_[A-Za-z0-9_-]{16}$/);
 
 function access(form: FormData) {
   return AccessInput.safeParse({
@@ -63,7 +65,9 @@ export async function provisionUserAction(
   revalidatePath("/admin/users");
   return {
     status: "saved",
-    message: "User provisioned. They can now sign in.",
+    message: result.pending
+      ? "User provisioned. Their access is pending approval."
+      : "User provisioned. They can now sign in.",
   };
 }
 
@@ -83,9 +87,29 @@ export async function updateAccessAction(
     userId.data,
     parsed.data,
   );
-  if (!result.ok) return { status: "error", message: result.message };
   revalidatePath("/admin/users");
-  return { status: "saved", message: "Access updated." };
+  if (!result.ok) return { status: "error", message: result.message };
+  return {
+    status: "saved",
+    message: result.pending
+      ? "Access change pending approval."
+      : "Access updated.",
+  };
+}
+
+export async function approveAccessAction(
+  _prev: AdminState,
+  form: FormData,
+): Promise<AdminState> {
+  const actor = await admin();
+  if (!actor) return DENIED;
+  const requestId = AccessRequestId.safeParse(form.get("requestId"));
+  if (!requestId.success)
+    return { status: "error", message: "That request is not valid." };
+  const result = await approveAccess(await getDb(), actor, requestId.data);
+  revalidatePath("/admin/users");
+  if (!result.ok) return { status: "error", message: result.message };
+  return { status: "saved", message: "Access approved." };
 }
 
 export async function setActiveAction(
