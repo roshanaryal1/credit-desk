@@ -7,10 +7,13 @@ import {
   AUTH_COOKIE,
   DEV_SESSION_COOKIE,
   gateConfig,
+  type SessionPayload,
   verifySession,
 } from "@/lib/auth";
+import { demoCanWrite } from "@/lib/demo-personas";
 import { authMode } from "@/lib/identity/config";
 import { currentSession } from "@/lib/identity/current";
+import { publicDemoScope } from "@/lib/public-demo";
 import type { Analyst } from "@/lib/trust/decide";
 
 // The current analyst, from the signed session cookie. Attribution is
@@ -18,44 +21,65 @@ import type { Analyst } from "@/lib/trust/decide";
 
 export const MODE_COOKIE = "cd_mode";
 
-export async function currentAnalyst(): Promise<Analyst> {
-  await connection();
-  const jar = await cookies();
-  const mode = jar.get(MODE_COOKIE)?.value === "ASSIST" ? "ASSIST" : "SHADOW";
-  if (authMode() === "oidc") {
-    // Attribution comes from the verified, provisioned user (#109).
-    const session = await currentSession();
-    return {
-      sessionId: session?.sessionId ?? "unauthenticated",
-      displayName: session?.displayName ?? "Unauthenticated",
-      mode,
-    };
-  }
-  const gate = gateConfig();
-  const session = gate.configured
-    ? await verifySession(jar.get(AUTH_COOKIE)?.value, gate.secret)
-    : null;
+type CookieJar = Awaited<ReturnType<typeof cookies>>;
+
+function reviewMode(jar: CookieJar): Analyst["mode"] {
+  return jar.get(MODE_COOKIE)?.value === "ASSIST" ? "ASSIST" : "SHADOW";
+}
+
+function demoAnalyst(jar: CookieJar, session: SessionPayload | null): Analyst {
   return {
     sessionId:
       session?.sid ?? jar.get(DEV_SESSION_COOKIE)?.value ?? "local-dev",
     displayName: session?.name || "Local analyst",
-    mode,
+    mode: reviewMode(jar),
+    sandbox: publicDemoScope(session),
   };
 }
 
+export async function currentAnalyst(): Promise<Analyst | null> {
+  await connection();
+  const jar = await cookies();
+  if (authMode() === "oidc") {
+    // Attribution comes from the verified, provisioned user (#109).
+    const session = await currentSession();
+    return (
+      session && {
+        sessionId: session.sessionId,
+        displayName: session.displayName,
+        mode: reviewMode(jar),
+      }
+    );
+  }
+  const gate = gateConfig();
+  if (!gate.enforce) return demoAnalyst(jar, null);
+  if (!gate.configured) return null;
+  const session = await verifySession(jar.get(AUTH_COOKIE)?.value, gate.secret);
+  return session && demoAnalyst(jar, session);
+}
+
 /**
- * The analyst for a write. In identity mode the actor is built from one
- * verified session lookup; a missing or revoked session yields null, so no
- * write is ever attributed to an unverified actor.
+ * Authorize and attribute a write from the same verified session. The
+ * development identity is available only with the password gate disabled.
  */
 export async function writingAnalyst(): Promise<Analyst | null> {
-  if (authMode() !== "oidc") return currentAnalyst();
-  const session = await currentSession();
-  if (!session) return null;
+  await connection();
   const jar = await cookies();
-  return {
-    sessionId: session.sessionId,
-    displayName: session.displayName,
-    mode: jar.get(MODE_COOKIE)?.value === "ASSIST" ? "ASSIST" : "SHADOW",
-  };
+  if (authMode() === "oidc") {
+    const session = await currentSession();
+    if (!session?.identity.roles.includes("ANALYST")) return null;
+    return {
+      sessionId: session.sessionId,
+      displayName: session.displayName,
+      mode: reviewMode(jar),
+    };
+  }
+  const gate = gateConfig();
+  if (!gate.enforce) return demoAnalyst(jar, null);
+  if (!gate.configured) return null;
+  const session = await verifySession(jar.get(AUTH_COOKIE)?.value, gate.secret);
+  if (!session || !demoCanWrite(session.persona ?? "ANALYST")) return null;
+  // Keep the original read-only public tokens read-only after rollout.
+  if (session.publicDemo && !session.publicWrites) return null;
+  return demoAnalyst(jar, session);
 }

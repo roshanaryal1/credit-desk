@@ -12,6 +12,7 @@ import {
   signSession,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db/client";
+import { purgeExpiredSandbox } from "@/lib/db/public-sandbox";
 import {
   DEMO_PERSONA_KEYS,
   DEMO_PERSONAS,
@@ -112,18 +113,20 @@ export async function quickDemoAction(
   const persona = parseDemoPersona(form.get("persona"));
   if (!persona) return { message: "Choose one of the listed demo accounts." };
   const gate = gateConfig();
-  if (!publicDemoEnabled() || !gate.configured) {
+  if (authMode() === "oidc" || !publicDemoEnabled() || !gate.configured) {
     return { message: "One-click demo access is not enabled here." };
   }
 
   const ip = clientIp(await headers());
-  const allowed = await takeAll(await getDb(), [
+  const db = await getDb();
+  const allowed = await takeAll(db, [
     { key: "quick-demo:" + ip, max: 30, windowMs: LOGIN_WINDOW_MS },
     { key: "quick-demo:global", max: 1500, windowMs: LOGIN_WINDOW_MS },
   ]);
   if (!allowed) {
     return { message: "Too many demo sign-ins. Please try again later." };
   }
+  await purgeExpiredSandbox(db);
 
   const token = await signSession(
     {

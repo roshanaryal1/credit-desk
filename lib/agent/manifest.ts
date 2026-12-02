@@ -190,6 +190,7 @@ export async function readCapturedRunEvidence(
     run: typeof t.agentRuns.$inferSelect;
     explanation: typeof t.explanations.$inferSelect;
   },
+  sandboxManifest?: typeof t.agentEvidenceManifests.$inferSelect,
 ): Promise<
   | {
       status: "PASSED";
@@ -203,11 +204,13 @@ export async function readCapturedRunEvidence(
     return { status: "FAILED" };
   }
   try {
-    const [saved] = await db
-      .select()
-      .from(t.agentEvidenceManifests)
-      .where(eq(t.agentEvidenceManifests.runId, run.id))
-      .limit(1);
+    const [saved] = sandboxManifest
+      ? [sandboxManifest]
+      : await db
+          .select()
+          .from(t.agentEvidenceManifests)
+          .where(eq(t.agentEvidenceManifests.runId, run.id))
+          .limit(1);
     if (!saved)
       return { status: run.evidenceManifestRequired ? "FAILED" : "LEGACY" };
     if (

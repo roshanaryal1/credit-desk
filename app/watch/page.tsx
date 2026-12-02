@@ -7,7 +7,10 @@ import { IncidentActions } from "@/components/incident-actions";
 import { Loading, PageHeader, Section } from "@/components/page";
 import { addDays, daysBetween } from "@/lib/dates";
 import { DEMO_TODAY, HISTORY_DAYS } from "@/lib/demo";
-import { canPerformDemoWrite } from "@/lib/demo-session";
+import {
+  canPerformDemoWrite,
+  currentPublicDemoScope,
+} from "@/lib/demo-session";
 import { businessDate, instant, money } from "@/lib/format";
 import { incidentDetail, incidentsAsOf } from "@/lib/queries/watch";
 import { WATCH_LABELS, type WatchRuleId } from "@/lib/watch/config";
@@ -238,8 +241,11 @@ async function IncidentPanel({
   incidentId: string;
   asOf: string;
 }) {
-  const canEdit = await canPerformDemoWrite();
-  const data = await incidentDetail(incidentId, asOf);
+  const [canEdit, data, historicalPractice] = await Promise.all([
+    canPerformDemoWrite(),
+    incidentDetail(incidentId, asOf),
+    asOf !== DEMO_TODAY ? currentPublicDemoScope() : undefined,
+  ]);
   if (!data)
     return (
       <aside className="rounded-md border p-4 text-sm">
@@ -347,7 +353,11 @@ async function IncidentPanel({
           ))}
         </ol>
       </section>
-      {canEdit ? (
+      {canEdit && historicalPractice ? (
+        <p className="text-muted-foreground text-xs">
+          Choose Today to practise acknowledging or resolving incidents.
+        </p>
+      ) : canEdit ? (
         <IncidentActions incidentId={incident.id} status={status} />
       ) : (
         <p className="text-muted-foreground text-xs">

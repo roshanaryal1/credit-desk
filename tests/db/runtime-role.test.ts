@@ -10,6 +10,11 @@ import { runAgentForInvoice } from "@/lib/agent/runner";
 import { runAllBatches } from "@/lib/checks/runner";
 import { addDays } from "@/lib/dates";
 import * as database from "@/lib/db/client";
+import {
+  insertSandboxEvent,
+  purgeExpiredSandbox,
+  sandboxEvents,
+} from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
 import {
   getSourceCheckpoint,
@@ -92,6 +97,65 @@ afterAll(async () => {
 });
 
 describe("versioned runtime grants", () => {
+  it("appends and purges only expired demo events without changing shared history", async () => {
+    const scope = {
+      sessionId: randomUUID(),
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    const expired = { sessionId: randomUUID(), expiresAt: new Date(0) };
+    const event = { id: "practice", subjectId: "invoice", data: {} };
+    const history = await db.select().from(t.auditEvents);
+    // Make an existing row expired without relying on clocks or sleeps.
+    await db.execute(sql`RESET ROLE`);
+    try {
+      await db.insert(t.publicDemoEvents).values({
+        sessionId: expired.sessionId,
+        expiresAt: scope.expiresAt,
+        kind: "exposure",
+        ...event,
+      });
+      await db
+        .update(t.publicDemoEvents)
+        .set({ expiresAt: expired.expiresAt })
+        .where(eq(t.publicDemoEvents.sessionId, expired.sessionId));
+    } finally {
+      await db.execute(sql`SET ROLE credit_desk_app`);
+    }
+
+    await insertSandboxEvent(db, scope, "exposure", event);
+    expect(await sandboxEvents(db, scope, "exposure")).toEqual([
+      { id: event.id, data: {} },
+    ]);
+    expect(await sandboxEvents(db, expired, "exposure")).toEqual([]);
+    await expect(
+      insertSandboxEvent(db, expired, "exposure", { ...event, id: "late" }),
+    ).rejects.toMatchObject({ cause: { code: "P0225" } });
+    expect(
+      await db
+        .delete(t.publicDemoEvents)
+        .where(eq(t.publicDemoEvents.sessionId, scope.sessionId))
+        .returning(),
+    ).toEqual([]);
+
+    await purgeExpiredSandbox(db);
+    expect(await db.select().from(t.publicDemoEvents)).toMatchObject([
+      { sessionId: scope.sessionId },
+    ]);
+    expect(await db.select().from(t.auditEvents)).toEqual(history);
+  });
+
+  it.each([
+    {
+      name: "UPDATE",
+      statement: sql`UPDATE public.public_demo_events SET data = '{}'::jsonb`,
+    },
+    { name: "TRUNCATE", statement: sql`TRUNCATE public.public_demo_events` },
+  ])("denies $name on demo events", async ({ statement }) => {
+    await expect(db.execute(statement)).rejects.toMatchObject({
+      cause: { code: "42501" },
+    });
+  });
+
   it.each(["labels", "watch_labels"])(
     "denies reading public.%s",
     async (table) => {

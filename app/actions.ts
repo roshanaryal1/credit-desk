@@ -1,23 +1,38 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { cookies } from "next/headers";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { providerFromEnv } from "@/lib/agent/config";
 import { OpenAiCompatibleClient } from "@/lib/agent/llm";
 import { runAgentForInvoice } from "@/lib/agent/runner";
 import { getDb } from "@/lib/db/client";
+import {
+  insertSandboxAudit,
+  insertSandboxEvent,
+  isSandboxExpired,
+  lockSandbox,
+  SANDBOX_EXPIRED_MESSAGE,
+  sandboxIncidentHistory,
+} from "@/lib/db/public-sandbox";
+import { DEMO_TODAY } from "@/lib/demo";
 import { takeAll } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/request";
 import * as t from "@/lib/db/schema";
 import { MODE_COOKIE, writingAnalyst } from "@/lib/session";
 import { canPerformDemoWrite } from "@/lib/demo-session";
 import { analystMayWriteForClient } from "@/lib/identity/current";
-import { DecisionInputSchema, saveDecision } from "@/lib/trust/decide";
+import {
+  decisionForKey,
+  DecisionInputSchema,
+  saveDecision,
+  type Analyst,
+} from "@/lib/trust/decide";
+import { nzBusinessDayEndUtc } from "@/lib/queries/client-source-reconciliation";
 
 export interface DecideState {
   status: "idle" | "saved" | "error";
@@ -26,11 +41,6 @@ export interface DecideState {
 }
 
 const CODE_SHA = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
-const SIGNED_OUT = {
-  status: "error" as const,
-  ok: false,
-  message: "Your session has ended. Sign in again; nothing was saved.",
-};
 
 /** Client grants scope every write in OIDC mode (#109). */
 async function invoiceWritable(invoiceId: string): Promise<boolean> {
@@ -61,11 +71,17 @@ async function takeWriteBudget(sessionId: string): Promise<boolean> {
 const WRITE_LIMITED =
   "Write limit reached for this demo session. Try again later.";
 
+function refreshAfterWrite(analyst: Analyst) {
+  if (analyst.sandbox) refresh();
+  else revalidatePath("/", "layout");
+}
+
 export async function decideAction(
   _prev: DecideState,
   form: FormData,
 ): Promise<DecideState> {
-  if (!(await canPerformDemoWrite())) {
+  const analyst = await writingAnalyst();
+  if (!analyst) {
     return {
       status: "error",
       message: "Only the credit analyst demo can record synthetic decisions.",
@@ -90,24 +106,20 @@ export async function decideAction(
   }
   if (!(await invoiceWritable(parsed.data.invoiceId)))
     return { status: "error", message: "Invoice not found." };
-  const analyst = await writingAnalyst();
-  if (!analyst) return SIGNED_OUT;
   // An exact retry of this session's earlier submission writes nothing new,
   // so it must still reach saveDecision to report the original success.
-  const [retry] = await (
-    await getDb()
+  const db = await getDb();
+  const retry = await decisionForKey(
+    db,
+    parsed.data.idempotencyKey,
+    analyst.sandbox,
+  );
+  if (
+    retry?.analystSessionId !== analyst.sessionId &&
+    !(await takeWriteBudget(analyst.sessionId))
   )
-    .select({ id: t.decisions.id })
-    .from(t.decisions)
-    .where(
-      and(
-        eq(t.decisions.idempotencyKey, parsed.data.idempotencyKey),
-        eq(t.decisions.analystSessionId, analyst.sessionId),
-      ),
-    );
-  if (!retry && !(await takeWriteBudget(analyst.sessionId)))
     return { status: "error", message: WRITE_LIMITED };
-  const result = await saveDecision(await getDb(), parsed.data, analyst, {
+  const result = await saveDecision(db, parsed.data, analyst, {
     codeSha: CODE_SHA,
   });
   if (!result.ok)
@@ -118,7 +130,7 @@ export async function decideAction(
         ? { fieldErrors: { reason: result.message } }
         : {}),
     };
-  revalidatePath("/", "layout");
+  refreshAfterWrite(analyst);
   return {
     status: "saved",
     message: result.duplicate ? "Already saved." : "Decision saved.",
@@ -134,7 +146,6 @@ export async function setModeAction(mode: "SHADOW" | "ASSIST") {
     secure: process.env.NODE_ENV === "production",
     path: "/",
   });
-  revalidatePath("/", "layout");
 }
 
 const IncidentActionSchema = z.object({
@@ -153,7 +164,8 @@ export async function incidentAction(
   _prev: IncidentState,
   form: FormData,
 ): Promise<IncidentState> {
-  if (!(await canPerformDemoWrite())) {
+  const analyst = await writingAnalyst();
+  if (!analyst) {
     return { status: "error", message: "This demo perspective is read-only." };
   }
   const parsed = IncidentActionSchema.safeParse({
@@ -169,8 +181,6 @@ export async function incidentAction(
       message: "Add a note of at least 5 characters to resolve.",
     };
   }
-  const analyst = await writingAnalyst();
-  if (!analyst) return SIGNED_OUT;
   if (!(await takeWriteBudget(analyst.sessionId)))
     return { status: "error", message: WRITE_LIMITED };
   const db = await getDb();
@@ -182,50 +192,96 @@ export async function incidentAction(
     .where(eq(t.incidents.id, parsed.data.incidentId));
   if (!scope || !(await analystMayWriteForClient(scope.clientId)))
     return { status: "error", message: "Incident not found." };
-  const ok = await db.transaction(async (tx) => {
-    // Serialise competing transitions on the same incident.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${parsed.data.incidentId}))`,
-    );
-    const [incident] = await tx
-      .select()
-      .from(t.incidents)
-      .where(eq(t.incidents.id, parsed.data.incidentId));
-    if (!incident || incident.clientId !== scope.clientId) return false;
-    const [latest] = await tx
-      .select({ status: t.incidentEvents.status })
-      .from(t.incidentEvents)
-      .where(eq(t.incidentEvents.incidentId, incident.id))
-      .orderBy(desc(t.incidentEvents.occurredAt))
-      .limit(1);
-    // Resolved incidents only reopen through a new detection; an analyst
-    // action on a stale screen must not undo a resolution.
-    if (latest?.status === "RESOLVED") return "resolved" as const;
-    if (latest?.status === parsed.data.action) return true;
-    const actor = `${analyst.displayName} (${analyst.sessionId.slice(0, 8)})`;
-    const id = `iev_${incident.id}_${crypto.randomUUID().slice(0, 8)}`;
-    await tx.insert(t.incidentEvents).values({
-      id,
-      incidentId: incident.id,
-      status: parsed.data.action,
-      note: parsed.data.note || null,
-      actor,
-      occurredAt: new Date(),
+  const sandbox = analyst.sandbox;
+  const ok = await db
+    .transaction(async (tx) => {
+      if (sandbox) await lockSandbox(tx, sandbox);
+      else {
+        // Serialise competing reviewer transitions on the same incident.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${parsed.data.incidentId}))`,
+        );
+      }
+      const [incident] = await tx
+        .select()
+        .from(t.incidents)
+        .where(eq(t.incidents.id, parsed.data.incidentId));
+      if (!incident || incident.clientId !== scope.clientId) return false;
+      const [shared] = await tx
+        .select({ status: t.incidentEvents.status })
+        .from(t.incidentEvents)
+        .where(
+          and(
+            eq(t.incidentEvents.incidentId, incident.id),
+            sandbox
+              ? lt(
+                  t.incidentEvents.occurredAt,
+                  new Date(nzBusinessDayEndUtc(DEMO_TODAY).getTime() + 1),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(desc(t.incidentEvents.occurredAt), desc(t.incidentEvents.id))
+        .limit(1);
+      const ownHistory = await sandboxIncidentHistory(tx, sandbox, incident.id);
+      const latest = ownHistory.at(-1) ?? shared;
+      // Resolved incidents only reopen through a new detection; an analyst
+      // action on a stale screen must not undo a resolution.
+      if (latest?.status === "RESOLVED") return "resolved" as const;
+      if (latest?.status === parsed.data.action) return true;
+      const actor = `${analyst.displayName} (${analyst.sessionId.slice(0, 8)})`;
+      const id = sandbox
+        ? `iev_sandbox_${crypto.randomUUID()}`
+        : `iev_${incident.id}_${crypto.randomUUID().slice(0, 8)}`;
+      const occurredAt = new Date(
+        Math.max(
+          Date.now(),
+          (ownHistory.at(-1)?.occurredAt.getTime() ?? 0) + 1,
+        ),
+      );
+      const event = {
+        id,
+        incidentId: incident.id,
+        status: parsed.data.action,
+        note: parsed.data.note || null,
+        actor,
+        occurredAt,
+      };
+      const audit = {
+        id: `aud_${id}`,
+        actor,
+        action: `INCIDENT_${parsed.data.action}`,
+        entityType: "incident",
+        entityId: incident.id,
+        payload: {
+          ruleId: incident.ruleId,
+          note: parsed.data.note,
+          reason: parsed.data.note || undefined,
+        },
+      };
+      if (sandbox) {
+        await insertSandboxEvent(tx, sandbox, "incident", {
+          id,
+          subjectId: incident.id,
+          createdAt: occurredAt,
+          data: { ...event, occurredAt: occurredAt.toISOString() },
+        });
+        await insertSandboxAudit(tx, sandbox, {
+          ...audit,
+          createdAt: occurredAt,
+        });
+      } else {
+        await tx.insert(t.incidentEvents).values(event);
+        await tx.insert(t.auditEvents).values(audit);
+      }
+      return true;
+    })
+    .catch((error: unknown) => {
+      if (isSandboxExpired(error)) return "expired" as const;
+      throw error;
     });
-    await tx.insert(t.auditEvents).values({
-      id: `aud_${id}`,
-      actor,
-      action: `INCIDENT_${parsed.data.action}`,
-      entityType: "incident",
-      entityId: incident.id,
-      payload: {
-        ruleId: incident.ruleId,
-        note: parsed.data.note,
-        reason: parsed.data.note || undefined,
-      },
-    });
-    return true;
-  });
+  if (ok === "expired")
+    return { status: "error", message: SANDBOX_EXPIRED_MESSAGE };
   if (ok === "resolved")
     return {
       status: "error",
@@ -233,7 +289,7 @@ export async function incidentAction(
         "Someone already resolved this incident. Reload to see the latest history.",
     };
   if (!ok) return { status: "error", message: "Incident not found." };
-  revalidatePath("/", "layout");
+  refreshAfterWrite(analyst);
   return {
     status: "saved",
     message: parsed.data.action === "RESOLVED" ? "Resolved." : "Acknowledged.",
@@ -247,7 +303,8 @@ export async function incidentAction(
 export async function rerunAgentAction(
   invoiceId: string,
 ): Promise<{ ok: boolean; message: string }> {
-  if (!(await canPerformDemoWrite())) {
+  const analyst = await writingAnalyst();
+  if (!analyst) {
     return { ok: false, message: "This demo perspective cannot run agents." };
   }
   if (
@@ -258,8 +315,6 @@ export async function rerunAgentAction(
   }
   if (!(await invoiceWritable(invoiceId)))
     return { ok: false, message: "That invoice id is not valid." };
-  const analyst = await writingAnalyst();
-  if (!analyst) return SIGNED_OUT;
   const ip = clientIp(await headers());
   const db = await getDb();
   const allowed = await takeAll(db, [
@@ -284,8 +339,13 @@ export async function rerunAgentAction(
   }
   const out = await runAgentForInvoice(db, llm, invoiceId, {
     codeSha: CODE_SHA,
+    sandbox: analyst.sandbox,
+  }).catch((error: unknown) => {
+    if (isSandboxExpired(error)) return null;
+    throw error;
   });
-  revalidatePath("/", "layout");
+  if (!out) return { ok: false, message: SANDBOX_EXPIRED_MESSAGE };
+  refreshAfterWrite(analyst);
   const messages: Record<string, string> = {
     PASSED: "New explanation passed validation.",
     FAILED:

@@ -25,7 +25,7 @@ export default function AuditPage({ searchParams }: PageProps<"/audit">) {
     <>
       <PageHeader
         title="Audit log"
-        description="Every decision and incident action, newest first. Entries cannot be edited or deleted. Names are self-declared at sign-in, not verified."
+        description="Decisions and incident actions, newest first. Shared entries are immutable. One-click practice entries expire with your session. Names are self-declared at sign-in."
       />
       <Suspense fallback={<Loading label="Loading the audit log..." />}>
         <AuditTable searchParams={searchParams} />
