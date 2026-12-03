@@ -7,3 +7,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Web crawlers
+
+Policy for any site this repository deploys: open to search engines, AI
+search and answer engines, and AI training (owner decision, 3 December
+2026), so the work is found and described correctly. Keep `robots.txt`
+allowing all crawlers; do not add AI-bot or training blocks without the
+owner's approval. `robots.txt` is a request, not access control: protect
+private pages with authentication and never list secret paths in it.

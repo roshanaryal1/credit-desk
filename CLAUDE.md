@@ -42,3 +42,5 @@ the same pull request or stop and ask. ADRs in `docs/adr/` record why.
 - Prototype, not production: prefer the simplest thing that is correct and
   testable. Do not over-engineer.
 - Repository text is professional and product-focused.
+
+Rules for every coding agent: @AGENTS.md
