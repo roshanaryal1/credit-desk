@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AUTH_COOKIE, signSession } from "@/lib/auth";
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 const SECRET = "s".repeat(48);
 const saved = { ...process.env };
@@ -81,5 +81,22 @@ describe("proxy redirects for server actions (#199)", () => {
     const res = await request(invoice, { persona: "ANALYST", action: true });
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.headers.get("x-action-redirect")).toBeNull();
+  });
+});
+
+describe("proxy matcher", () => {
+  const matches = (path: string) =>
+    config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+
+  it("leaves robots.txt and static assets public so crawlers can read the policy", () => {
+    expect(matches("/robots.txt")).toBe(false);
+    expect(matches("/favicon.ico")).toBe(false);
+    expect(matches("/_next/static/chunk.js")).toBe(false);
+  });
+
+  it("still gates application pages", () => {
+    expect(matches("/")).toBe(true);
+    expect(matches("/queue")).toBe(true);
+    expect(matches("/login")).toBe(true);
   });
 });
