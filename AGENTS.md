@@ -8,6 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Project rules
+
+`CLAUDE.md` holds this repository's rules for every coding agent, not only
+Claude: SPEC.md as the source of truth, money and date conventions,
+security, workflow, branches and tests. Read it in full before changing
+anything.
+
 ## Web crawlers
 
 Policy for any site this repository deploys: open to search engines, AI
