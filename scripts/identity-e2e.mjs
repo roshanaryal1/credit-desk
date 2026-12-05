@@ -5,9 +5,9 @@
  *   IDENTITY_URL=http://127.0.0.1:3109 INVOICE_BY_CLIENT='{"cli_0001":"inv_0001",...}' \
  *     node scripts/identity-e2e.mjs
  *
- * Expects: admin@bank.test provisioned as ADMIN, nomfa@bank.test provisioned
- * as ANALYST, and mock IdP users admin, analyst, nomfa (password only) and
- * stranger (not provisioned).
+ * Expects: admin@bank.test and reviewer@bank.test bootstrapped as ADMIN, and
+ * mock IdP users admin, reviewer, analyst, nomfa (password only) and stranger
+ * (unprovisioned).
  */
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -97,10 +97,33 @@ const saved = await provision
   .textContent({ timeout: 15000 });
 record(
   "I2 provision analyst",
-  "User provisioned",
+  "User provisioned. Their access is pending approval.",
   saved?.trim(),
-  /provisioned/i.test(saved ?? ""),
+  /pending approval/i.test(saved ?? ""),
 );
+const pending = (page) =>
+  page.getByRole("listitem").filter({
+    has: page.getByText("analyst@bank.test", { exact: true }),
+    hasText: "Proposed access",
+  });
+await pending(admin).waitFor();
+const selfApprovalButtons = await pending(admin)
+  .getByRole("button", { name: "Approve access" })
+  .count();
+record(
+  "I2a requester cannot approve",
+  "0",
+  String(selfApprovalButtons),
+  selfApprovalButtons === 0,
+);
+const reviewer = await signIn(
+  await newContext(),
+  "reviewer@bank.test",
+  "/admin/users",
+);
+await pending(reviewer).getByRole("button", { name: "Approve access" }).click();
+await pending(reviewer).waitFor({ state: "detached" });
+record("I2b independent approval", "Request applied", "Request applied", true);
 
 // 3. Analyst signs in; client-scoped routes follow grants.
 const analystCtx = await newContext();
@@ -281,6 +304,14 @@ record(
 );
 
 // 9. Password-only and unprovisioned sign-ins are refused without a session.
+await admin.goto(`${origin}/admin/users`);
+await provision.getByLabel("Work email").fill("nomfa@bank.test");
+await provision.getByLabel("Display name").fill("Password only");
+await provision.getByRole("button", { name: "Provision user" }).click();
+await provision
+  .getByRole("status")
+  .filter({ hasText: "User provisioned" })
+  .waitFor();
 const nomfaCtx = await newContext();
 const nomfa = await signIn(nomfaCtx, "nomfa@bank.test", "/queue");
 const nomfaText = await alertText(nomfa);
@@ -313,6 +344,17 @@ record(
   String(await selfDisable.isDisabled()),
   await selfDisable.isDisabled(),
 );
+const self = admin.getByRole("listitem").filter({
+  has: admin.getByText("admin@bank.test", { exact: true }),
+});
+await self.getByLabel("admin", { exact: true }).uncheck();
+await self.getByRole("button", { name: "Save access" }).click();
+const selfAlert = admin.getByText(
+  "admin@bank.test attempted to edit or approve their own access.",
+  { exact: false },
+);
+await selfAlert.waitFor();
+record("I18 self-targeted access alert", "Visible", "Visible", true);
 
 await browser.close();
 const summary = {

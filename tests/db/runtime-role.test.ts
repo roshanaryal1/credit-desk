@@ -27,6 +27,7 @@ import {
 } from "@/lib/data/sync-retry";
 import { DEMO_TODAY } from "@/lib/demo";
 import {
+  approveAccess,
   provisionUser,
   setUserActive,
   updateAccess,
@@ -70,6 +71,8 @@ vi.mock("@/lib/identity/current", () => ({
 let db: database.Db;
 const ds = generate(DEV_PARAMS);
 const now = new Date("2026-10-27T08:00:00Z");
+const admin = { userId: "runtime-admin", tenantId: "runtime" };
+const reviewer = { userId: "runtime-reviewer", tenantId: "runtime" };
 const later = new Date(now.getTime() + 60_000);
 const analyst = {
   sessionId: "runtime-analyst",
@@ -80,6 +83,24 @@ const analyst = {
 beforeAll(async () => {
   db = await database.createMemoryDb();
   await writeDataset(db, ds);
+  await db.insert(t.users).values([
+    {
+      id: admin.userId,
+      tenantId: admin.tenantId,
+      email: "admin@example.test",
+      displayName: "Admin",
+    },
+    {
+      id: reviewer.userId,
+      tenantId: reviewer.tenantId,
+      email: "reviewer@example.test",
+      displayName: "Reviewer",
+    },
+  ]);
+  await db.insert(t.userRoles).values([
+    { userId: admin.userId, role: "ADMIN" },
+    { userId: reviewer.userId, role: "ADMIN" },
+  ]);
   await db.execute(sql`CREATE ROLE credit_desk_app LOGIN`);
   const grants = await readFile("scripts/db/runtime-grants.sql", "utf8");
   await db.$client.exec(grants);
@@ -338,15 +359,17 @@ describe("versioned runtime grants", () => {
     expect(
       await takeAll(db, [{ key: "runtime", max: 2, windowMs: 60_000 }]),
     ).toBe(true);
-    const admin = { userId: "runtime-admin", tenantId: "runtime" };
     const provisioned = await provisionUser(db, admin, {
       email: "runtime@example.test",
       displayName: "Runtime user",
       roles: ["ANALYST"],
       clientIds: [ds.clients[0]!.id],
     });
-    expect(provisioned.ok).toBe(true);
-    if (!provisioned.ok) throw new Error(provisioned.message);
+    if (!provisioned.ok || !provisioned.pending)
+      throw new Error("Expected pending user access");
+    expect(
+      await approveAccess(db, reviewer, provisioned.requestId),
+    ).toMatchObject({ ok: true });
     const userId = provisioned.userId;
     expect(
       await bindUser(db, admin.tenantId, {
@@ -358,12 +381,15 @@ describe("versioned runtime grants", () => {
       }),
     ).toEqual({ ok: true, userId });
     const session = await createSession(db, userId, true, now);
-    expect(
-      await updateAccess(db, admin, userId, {
-        roles: ["CHECKER"],
-        clientIds: [ds.clients[1]!.id],
-      }),
-    ).toMatchObject({ ok: true });
+    const changed = await updateAccess(db, admin, userId, {
+      roles: ["CHECKER"],
+      clientIds: [ds.clients[1]!.id],
+    });
+    if (!changed.ok || !changed.pending)
+      throw new Error("Expected pending role change");
+    expect(await approveAccess(db, reviewer, changed.requestId)).toMatchObject({
+      ok: true,
+    });
     expect(
       await revokeSessions(
         db,

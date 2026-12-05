@@ -1,14 +1,13 @@
 /**
- * Provision the first administrator (or any user) from the server side (#109).
- * There is no self-registration; later users are provisioned in /admin/users.
+ * Establish the initial administrator pair from a trusted operator shell.
  *
  *   npx tsx --env-file-if-exists=.env.local scripts/identity-bootstrap.ts \
- *     --email admin@bank.example --name "Ops Admin" --roles ADMIN [--clients cli_0001,cli_0002]
+ *     --email admin@bank.example --name "Ops Admin" --roles ADMIN
  */
 import { parseArgs } from "node:util";
 
 import { closeDb, getDb } from "@/lib/db/client";
-import { NewUserInput, provisionUser } from "@/lib/identity/admin";
+import { bootstrapAdministrator, NewUserInput } from "@/lib/identity/admin";
 
 const { values } = parseArgs({
   options: {
@@ -28,12 +27,19 @@ async function main() {
     roles: values.roles!.split(",").filter(Boolean),
     clientIds: values.clients!.split(",").filter(Boolean),
   });
-  const result = await provisionUser(
+  if (
+    input.roles.length !== 1 ||
+    input.roles[0] !== "ADMIN" ||
+    input.clientIds.length
+  )
+    throw new Error(
+      "Bootstrap only provisions an ADMIN account with no client grants.",
+    );
+  const result = await bootstrapAdministrator(
     await getDb(),
-    { userId: "system:bootstrap", tenantId },
+    tenantId,
     input,
-  );
-  await closeDb();
+  ).finally(closeDb);
   if (!result.ok) {
     console.error(result.message);
     process.exitCode = 1;

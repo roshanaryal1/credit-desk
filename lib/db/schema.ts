@@ -757,6 +757,25 @@ export const userClientGrants = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
 );
 
+export const userAccessRequests = pgTable(
+  "user_access_requests",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id)
+      .unique(),
+    requestedBy: text("requested_by")
+      .notNull()
+      .references(() => users.id),
+    beforeRoles: userRole("before_roles").array().notNull(),
+    beforeClientIds: text("before_client_ids").array().notNull(),
+    roles: userRole("roles").array().notNull(),
+    clientIds: text("client_ids").array().notNull(),
+  },
+  (t) => [index("user_access_requests_requester_idx").on(t.requestedBy)],
+);
+
 export const authSessions = pgTable(
   "auth_sessions",
   {
