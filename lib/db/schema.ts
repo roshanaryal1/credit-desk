@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -480,6 +481,39 @@ export const auditEvents = pgTable(
   },
   (t) => [index("audit_created_idx").on(t.createdAt)],
 );
+
+export const publicDemoEvents = pgTable(
+  "public_demo_events",
+  {
+    sessionId: text("session_id").notNull(),
+    kind: text("kind")
+      .$type<"decision" | "incident" | "exposure" | "run" | "audit">()
+      .notNull(),
+    id: text("id").notNull(),
+    subjectId: text("subject_id").notNull(),
+    data: jsonb("data").notNull(),
+    createdAt: instant("created_at").notNull().defaultNow(),
+    expiresAt: instant("expires_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.kind, t.id] }),
+    index("public_demo_events_subject_idx").on(
+      t.sessionId,
+      t.kind,
+      t.subjectId,
+    ),
+    index("public_demo_events_expiry_idx").on(t.expiresAt),
+    pgPolicy("public_demo_events_read", { for: "select", using: sql`true` }),
+    pgPolicy("public_demo_events_append", {
+      for: "insert",
+      withCheck: sql`true`,
+    }),
+    pgPolicy("public_demo_events_purge_expired", {
+      for: "delete",
+      using: sql`${t.expiresAt} <= statement_timestamp()`,
+    }),
+  ],
+).enableRLS();
 
 export const rateLimitEvents = pgTable(
   "rate_limit_events",

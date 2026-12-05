@@ -23,6 +23,7 @@ function retryable(error: unknown): boolean {
         "decisions_idempotency_uq",
         "exposures_session_invoice_uq",
         "exposures_pkey",
+        "public_demo_events_session_id_kind_id_pk",
       ].includes(failure.constraint ?? "")
     )
       return true;

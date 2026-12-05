@@ -15,6 +15,7 @@ export async function SignOut() {
   const jar = await cookies();
   if (!jar.get(AUTH_COOKIE)) return null;
   const analyst = await currentAnalyst();
+  if (!analyst) return null;
   const persona = await currentDemoPersona();
 
   return (

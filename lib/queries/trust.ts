@@ -2,10 +2,15 @@ import "server-only";
 
 import { asc, eq, sql } from "drizzle-orm";
 
-import { getDb } from "@/lib/db/client";
+import { getDb, type Db } from "@/lib/db/client";
+import { sandboxDecisions, sandboxEvents } from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
+import { currentPublicDemoScope } from "@/lib/demo-session";
 import type { DecisionRecord, Recommendation } from "@/lib/trust/agreement";
-import { readVerifiedSnapshot } from "@/lib/trust/snapshot";
+import {
+  readVerifiedSnapshot,
+  verifySnapshotLinks,
+} from "@/lib/trust/snapshot";
 
 /** All decisions as agreement records, in decision order. */
 export async function decisionRecords(): Promise<DecisionRecord[]> {
@@ -47,10 +52,56 @@ export async function decisionRecords(): Promise<DecisionRecord[]> {
   });
 }
 
+export async function replayRecords() {
+  const [shared, own] = await Promise.all([
+    decisionRecords(),
+    sandboxDecisions(await getDb(), await currentPublicDemoScope()),
+  ]);
+  const practice = own.map((d) => ({
+    decisionId: d.id,
+    invoiceId: d.invoiceId,
+    decision: d.decision,
+    decidedAt: d.decidedAt.toISOString(),
+    mode: d.mode,
+    simulated: false,
+    practice: true,
+  }));
+  return [...shared.map((d) => ({ ...d, practice: false })), ...practice]
+    .sort(
+      (a, b) =>
+        b.decidedAt.localeCompare(a.decidedAt) ||
+        b.decisionId.localeCompare(a.decisionId),
+    )
+    .slice(0, 100);
+}
+
+async function readSandboxSnapshot(db: Db, decisionId: string) {
+  const scope = await currentPublicDemoScope();
+  if (!scope) return null;
+  const rows = await sandboxEvents(db, scope, "decision").orderBy(
+    asc(t.publicDemoEvents.createdAt),
+    asc(t.publicDemoEvents.id),
+  );
+  const snapshots = rows.map((row) => row.data.snapshot);
+  const index = snapshots.findIndex((snap) => snap.decisionId === decisionId);
+  const snap = snapshots[index];
+  if (!snap) return null;
+  return {
+    snap: { ...snap, createdAt: new Date(snap.createdAt) },
+    verification: verifySnapshotLinks(
+      snap,
+      snapshots[index - 1],
+      snapshots[index + 1],
+    ),
+  };
+}
+
 /** A stored snapshot, parsed, with its checksum and chain verification. */
 export async function loadReplay(decisionId: string) {
   const db = await getDb();
-  const result = await readVerifiedSnapshot(db, decisionId);
+  const result = decisionId.startsWith("dec_sandbox_")
+    ? await readSandboxSnapshot(db, decisionId)
+    : await readVerifiedSnapshot(db, decisionId);
   if (!result) return null;
   return {
     ...result,
@@ -151,7 +202,12 @@ export async function changesSince(frozen: FrozenSnapshot): Promise<string[]> {
     .from(t.decisions)
     .where(eq(t.decisions.invoiceId, invoiceId))
     .orderBy(asc(t.decisions.decidedAt));
-  const after = decisions.filter(
+  const practice = await sandboxDecisions(
+    db,
+    await currentPublicDemoScope(),
+    invoiceId,
+  );
+  const after = [...decisions, ...practice].filter(
     (d) => d.decidedAt.toISOString() > frozen.decision.decidedAt,
   );
   for (const d of after)
