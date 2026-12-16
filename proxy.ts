@@ -22,6 +22,7 @@ import {
   RECORD_ID,
 } from "@/lib/identity/policy";
 import { resolveSession } from "@/lib/identity/store";
+import { isKnownAppPath } from "@/lib/app-routes";
 import { SESSION_COOKIE } from "@/lib/identity/tokens";
 import { eq } from "drizzle-orm";
 
@@ -29,6 +30,21 @@ import { eq } from "drizzle-orm";
 // route and static assets needs a valid signed session cookie.
 
 const OPEN_PATHS = ["/login", "/api/watch/run"];
+
+// A path no route matches, so Next renders app/not-found.tsx with HTTP 404.
+const NOT_FOUND_PATH = "/_not-found-page";
+
+/**
+ * Branded 404. A rewrite (not a plain-text response) keeps the site chrome;
+ * the explicit status also covers PPR pages whose streamed notFound() would
+ * otherwise return HTTP 200 (U3).
+ */
+function notFoundResponse(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = NOT_FOUND_PATH;
+  url.search = "";
+  return NextResponse.rewrite(url, { status: 404 });
+}
 // OIDC mode also leaves the sign-in redirect and callback open.
 const OIDC_OPEN_PATHS = [...OPEN_PATHS, "/auth/login", "/auth/callback"];
 
@@ -82,6 +98,7 @@ export async function proxy(request: NextRequest) {
     gate.secret,
   );
   if (session) {
+    if (!isKnownAppPath(pathname)) return notFoundResponse(request);
     const persona = parseDemoPersona(session.persona) ?? "ANALYST";
     // Restrict synthetic demo perspectives at the server edge, not only in UI.
     if (!demoRouteAllowed(persona, pathname)) {
@@ -90,6 +107,13 @@ export async function proxy(request: NextRequest) {
       destination.search = "";
       return redirectTo(request, destination);
     }
+    // Page navigations to a record that does not exist get a real 404 before
+    // the streamed page renders. Actions keep going to their own guards.
+    if (
+      !request.headers.has("next-action") &&
+      !(await recordPathExists(pathname))
+    )
+      return notFoundResponse(request);
     return NextResponse.next();
   }
 
@@ -122,7 +146,7 @@ function deny(request: NextRequest) {
     home.search = "";
     return redirectTo(request, home);
   }
-  return new NextResponse("Not found", { status: 404 });
+  return notFoundResponse(request);
 }
 
 /** The client a scoped path belongs to, or undefined for unscoped paths. */
@@ -158,6 +182,20 @@ async function pathClient(
   return undefined;
 }
 
+/** False for a well-formed record path whose record does not exist. */
+async function recordPathExists(pathname: string): Promise<boolean> {
+  const clientId = await pathClient(pathname);
+  if (clientId === undefined) return true;
+  if (clientId === null || !RECORD_ID.test(clientId)) return false;
+  const [client] = await (
+    await getDb()
+  )
+    .select({ id: t.clients.id })
+    .from(t.clients)
+    .where(eq(t.clients.id, clientId));
+  return client !== undefined;
+}
+
 /**
  * Verified identity gate (#109): a revocable database session, role routes
  * and per-client grants on every client-scoped path. Pages and actions still
@@ -165,6 +203,7 @@ async function pathClient(
  */
 async function identityProxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (!isKnownAppPath(pathname)) return notFoundResponse(request);
   if (
     OIDC_OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   )
