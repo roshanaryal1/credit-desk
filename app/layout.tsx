@@ -8,6 +8,7 @@ import { NavFallback } from "@/components/nav";
 import { PersonaNav } from "@/components/persona-nav";
 import { SignOut } from "@/components/sign-out";
 import { THEME_SCRIPT, ThemeToggle } from "@/components/theme-toggle";
+import { DEMO_DATE_NOTICE } from "@/lib/demo";
 
 import "./globals.css";
 
@@ -42,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           role="note"
           className="bg-status-flagged-bg text-status-flagged border-b px-4 py-1.5 text-center text-xs"
         >
-          Prototype for discussion. All data is synthetic.
+          Prototype for discussion. All data is synthetic. {DEMO_DATE_NOTICE}
         </div>
         <AppFrame
           navigation={

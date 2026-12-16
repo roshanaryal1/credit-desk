@@ -167,7 +167,7 @@ npm run dev
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Precompute and the Re-run agent button |
 | `DEMO_PASSWORD`, `SESSION_SECRET` (32+ characters) | The password gate; without them the gate is off in development and the app refuses to serve in production |
 | `DATABASE_URL` | Neon in production; leave empty locally |
-| `CRON_SECRET` | Optional daily watch run at `/api/watch/run` |
+| `CRON_SECRET` | Optional; authorises a manual watch run at `/api/watch/run` |
 
 Quality checks (all run in CI):
 
