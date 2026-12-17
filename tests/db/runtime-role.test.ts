@@ -33,7 +33,12 @@ import {
 } from "@/lib/identity/admin";
 import { bindUser, createSession, revokeSessions } from "@/lib/identity/store";
 import { getInvoiceReview } from "@/lib/queries/invoice";
-import { hitsSince, recordHit, takeAll } from "@/lib/rate-limit";
+import {
+  hitsSince,
+  pruneRateLimitEventsIfDue,
+  recordHit,
+  takeAll,
+} from "@/lib/rate-limit";
 import { DEV_PARAMS, generate } from "@/lib/seed/generate";
 import { writeDataset } from "@/lib/seed/write";
 import { saveDecision } from "@/lib/trust/decide";
@@ -411,6 +416,13 @@ describe("versioned runtime grants", () => {
       ).rejects.toMatchObject(denied);
     },
   );
+
+  it("prunes expired rate-limit events", async () => {
+    await recordHit(db, "runtime-prune");
+    const future = new Date(Date.now() + 2 * 24 * 60 * 60_000);
+    expect(await pruneRateLimitEventsIfDue(db, future)).toBeGreaterThan(0);
+    expect(await hitsSince(db, "runtime-prune", 60_000)).toBe(0);
+  });
 
   it("requires review if a migration introduces a public sequence", async () => {
     const sequences = await db.execute(sql`SELECT c.relname
