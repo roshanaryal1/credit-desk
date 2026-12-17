@@ -4,6 +4,7 @@ import { Public_Sans } from "next/font/google";
 import { Suspense } from "react";
 
 import { AppFrame } from "@/components/app-frame";
+import { MobileMenu } from "@/components/mobile-menu";
 import { NavFallback } from "@/components/nav";
 import { PersonaNav } from "@/components/persona-nav";
 import { SignOut } from "@/components/sign-out";
@@ -46,22 +47,27 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         <AppFrame
           navigation={
-            <aside className="bg-card/60 flex flex-col gap-4 border-b px-3 py-3 md:w-60 md:shrink-0 md:border-r md:border-b-0 md:px-4 md:py-7">
-              <div className="px-3">
-                <p className="font-semibold tracking-tight">Credit Desk</p>
-                <p className="text-muted-foreground text-xs">
-                  Invoice finance operations
-                </p>
-              </div>
-              <Suspense>
-                <SignOut />
-              </Suspense>
-              <Suspense fallback={<NavFallback />}>
-                <PersonaNav />
-              </Suspense>
-              <div className="flex flex-wrap items-center md:mt-auto md:flex-col md:items-start">
-                <ThemeToggle />
-              </div>
+            <aside className="bg-card/60 flex flex-col border-b px-3 py-2 md:w-60 md:shrink-0 md:gap-4 md:border-r md:border-b-0 md:px-4 md:py-7">
+              <MobileMenu
+                brand={
+                  <div className="px-3">
+                    <p className="font-semibold tracking-tight">Credit Desk</p>
+                    <p className="text-muted-foreground hidden text-xs md:block">
+                      Invoice finance operations
+                    </p>
+                  </div>
+                }
+              >
+                <Suspense>
+                  <SignOut />
+                </Suspense>
+                <Suspense fallback={<NavFallback />}>
+                  <PersonaNav />
+                </Suspense>
+                <div className="flex flex-wrap items-center md:mt-auto md:flex-col md:items-start">
+                  <ThemeToggle />
+                </div>
+              </MobileMenu>
             </aside>
           }
         >

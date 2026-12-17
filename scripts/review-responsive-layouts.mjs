@@ -91,6 +91,22 @@ async function scrollRegion(page, name) {
     );
     if ((await page.evaluate(() => scrollX)) !== 0)
       throw new Error(`${name} scrolled the document instead of its table`);
+    // Keyboard scrolling is animated. Let it settle so the resets below are
+    // not overtaken by the tail of the ArrowRight animation.
+    await region.evaluate(
+      (node) =>
+        new Promise((resolve) => {
+          let last = -1;
+          const tick = () => {
+            if (node.scrollLeft === last) resolve();
+            else {
+              last = node.scrollLeft;
+              setTimeout(tick, 100);
+            }
+          };
+          tick();
+        }),
+    );
     await region.evaluate((node) => {
       node.scrollLeft = node.scrollWidth;
     });
@@ -140,6 +156,77 @@ async function keyboardBounds(page) {
   results.push({
     check: "40 keyboard stops remain horizontally visible",
     url: page.url(),
+  });
+}
+
+/** Issue 242: a compact mobile bar whose menu exposes every link by keyboard. */
+async function mobileMenu(page, width) {
+  await loaded(page, "/");
+  const toggle = page.locator('button[aria-controls="workspace-menu"]');
+  const nav = page.locator('nav[aria-label="Main"]');
+  if (width >= 768) {
+    if ((await toggle.isVisible()) || !(await nav.isVisible()))
+      throw new Error(`${width}px: sidebar navigation must stay visible`);
+    return;
+  }
+  const contentTop = await page
+    .locator(".credit-desk-content-inner")
+    .evaluate((node) => node.getBoundingClientRect().top);
+  if (contentTop > 120)
+    throw new Error(
+      `${width}px: content starts at ${contentTop}px, over 120px`,
+    );
+  if (await nav.isVisible())
+    throw new Error(`${width}px: navigation shown before the menu is opened`);
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    throw new Error(`${width}px: menu did not open from the keyboard`);
+  const links = await nav.locator("a").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        href: node.getAttribute("href"),
+        visible: box.width > 0 && box.left >= -1 && box.right <= innerWidth + 1,
+      };
+    }),
+  );
+  if (!links.length || links.some((link) => !link.visible))
+    throw new Error(`${width}px: menu links clipped ${JSON.stringify(links)}`);
+  const reached = new Set();
+  for (let i = 0; i < links.length + 12 && reached.size < links.length; i++) {
+    await page.keyboard.press("Tab");
+    const href = await page.evaluate(() =>
+      document.activeElement?.closest('nav[aria-label="Main"]')
+        ? document.activeElement.getAttribute("href")
+        : null,
+    );
+    if (href) reached.add(href);
+  }
+  if (reached.size !== links.length)
+    throw new Error(
+      `${width}px: only ${reached.size}/${links.length} menu links reachable by Tab`,
+    );
+  await page.keyboard.press("Escape");
+  if (
+    (await toggle.getAttribute("aria-expanded")) !== "false" ||
+    !(await toggle.evaluate((node) => document.activeElement === node))
+  )
+    throw new Error(
+      `${width}px: Escape did not close the menu and restore focus`,
+    );
+  await toggle.click();
+  const target = links.find((link) => link.href && link.href !== "/");
+  await nav.locator(`a[href="${target.href}"]`).click();
+  await page.waitForURL((url) => url.pathname === target.href);
+  if ((await toggle.getAttribute("aria-expanded")) !== "false")
+    throw new Error(`${width}px: menu stayed open after navigation`);
+  results.push({
+    check: "mobile menu",
+    width,
+    contentTop,
+    links: links.length,
   });
 }
 
@@ -202,6 +289,7 @@ try {
   routes.push(selected);
   for (const width of [320, 360, 390, 412, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    await mobileMenu(page, width);
     for (const route of routes) {
       await loaded(page, route);
       await bounds(page, `${width}px`);
