@@ -10,5 +10,5 @@ it("states the fixed demo business date", () => {
 });
 
 it("states the fixed date in the narrow-screen top bar", () => {
-  expect(DEMO_DATE_SHORT).toBe("Business date fixed: 20 Oct 2026.");
+  expect(DEMO_DATE_SHORT).toBe("Fixed demo date: 20 Oct 2026");
 });
