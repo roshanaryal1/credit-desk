@@ -205,7 +205,10 @@ synthetic prototype a production lending application.
    confirm "Checksum matches".
 3. Check the Trust Panel shows the live decision in the live cohort.
 
-## Optional: daily watch run
+## Optional: manual watch run
 
-Add a cron to `vercel.json` (or `vercel.ts`) calling `/api/watch/run` daily.
-Vercel sends `Authorization: Bearer $CRON_SECRET`, which the route checks.
+`/api/watch/run` runs the watch rules for the fixed demo business date
+(`DEMO_TODAY`). Call it with `Authorization: Bearer $CRON_SECRET`. Because the
+date does not advance, the first call records detections and later calls are
+no-ops, so no cron is configured. Do not add one until the business date comes
+from a real date source (#213).
