@@ -10,8 +10,8 @@ export const DEMO_DATE_NOTICE = `Business date fixed at ${new Intl.DateTimeForma
   { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" },
 ).format(new Date(`${DEMO_TODAY}T00:00:00Z`))} for the demo.`;
 
-/** One-line form of the prototype banner for narrow screens. */
-export const DEMO_BANNER_SHORT = `Synthetic data. Business date fixed: ${new Intl.DateTimeFormat(
+/** Short form of the fixed-date notice for the narrow-screen top bar. */
+export const DEMO_DATE_SHORT = `Business date fixed: ${new Intl.DateTimeFormat(
   "en-NZ",
   { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" },
 ).format(new Date(`${DEMO_TODAY}T00:00:00Z`))}.`;

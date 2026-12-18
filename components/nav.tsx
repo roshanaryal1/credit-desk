@@ -137,7 +137,7 @@ function NavList({
               href={item.href}
               aria-current={active(item.href) ? "page" : undefined}
               className={cn(
-                "text-muted-foreground rounded-sm border-l-2 border-transparent px-3 py-2 text-sm whitespace-nowrap transition-colors",
+                "text-muted-foreground rounded-sm border-l-2 border-transparent px-3 py-2 text-sm break-words transition-colors",
                 "hover:bg-accent hover:text-foreground focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
                 active(item.href) &&
                   "border-primary bg-accent/60 text-foreground font-semibold",

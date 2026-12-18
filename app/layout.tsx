@@ -9,7 +9,7 @@ import { NavFallback } from "@/components/nav";
 import { PersonaNav } from "@/components/persona-nav";
 import { SignOut } from "@/components/sign-out";
 import { THEME_SCRIPT, ThemeToggle } from "@/components/theme-toggle";
-import { DEMO_BANNER_SHORT, DEMO_DATE_NOTICE } from "@/lib/demo";
+import { DEMO_DATE_NOTICE, DEMO_DATE_SHORT } from "@/lib/demo";
 
 import "./globals.css";
 
@@ -42,12 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <div
           role="note"
-          className="bg-status-flagged-bg text-status-flagged border-b px-4 py-1.5 text-center text-xs"
+          className="bg-status-flagged-bg text-status-flagged border-b px-4 py-1 text-center text-xs sm:py-1.5"
         >
-          <span className="sm:hidden">{DEMO_BANNER_SHORT}</span>
-          <span className="hidden sm:inline">
-            Prototype for discussion. All data is synthetic. {DEMO_DATE_NOTICE}
-          </span>
+          Prototype for discussion. All data is synthetic.
+          <span className="hidden sm:inline"> {DEMO_DATE_NOTICE}</span>
         </div>
         <AppFrame
           navigation={
@@ -55,9 +53,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <MobileMenu
                 brand={
                   <div className="px-3">
-                    <p className="font-semibold tracking-tight">Credit Desk</p>
+                    <p className="leading-5 font-semibold tracking-tight md:leading-6">
+                      Credit Desk
+                    </p>
                     <p className="text-muted-foreground hidden text-xs md:block">
                       Invoice finance operations
+                    </p>
+                    <p className="text-muted-foreground text-xs sm:hidden">
+                      {DEMO_DATE_SHORT}
                     </p>
                   </div>
                 }

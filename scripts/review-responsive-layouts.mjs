@@ -172,15 +172,17 @@ async function mobileMenu(page, width) {
   const contentTop = await page
     .locator(".credit-desk-content-inner")
     .evaluate((node) => node.getBoundingClientRect().top);
-  if (contentTop > 120)
+  if (contentTop < 0 || contentTop > 120)
     throw new Error(
-      `${width}px: content starts at ${contentTop}px, over 120px`,
+      `${width}px: content starts at ${contentTop}px, outside 0 to 120px`,
     );
   if (await nav.isVisible())
     throw new Error(`${width}px: navigation shown before the menu is opened`);
+  await page.waitForSelector(
+    'button[aria-controls="workspace-menu"][data-hydrated]',
+  );
   await toggle.focus();
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(100);
   if ((await toggle.getAttribute("aria-expanded")) !== "true")
     throw new Error(`${width}px: menu did not open from the keyboard`);
   const links = await nav.locator("a").evaluateAll((nodes) =>

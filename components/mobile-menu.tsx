@@ -1,11 +1,19 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { cn } from "@/lib/utils";
 
 const PANEL_ID = "workspace-menu";
+
+const noSubscription = () => () => {};
 
 /**
  * Below the md breakpoint the account card, navigation and theme control sit
@@ -23,6 +31,13 @@ export function MobileMenu({
 }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  // False during SSR and hydration, true once handlers are attached. Review
+  // scripts wait for data-hydrated so a click is never dropped or replayed.
+  const hydrated = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -44,6 +59,7 @@ export function MobileMenu({
           type="button"
           aria-expanded={open}
           aria-controls={PANEL_ID}
+          data-hydrated={hydrated ? "" : undefined}
           onClick={() => setOpen((value) => !value)}
           className="border-border hover:bg-accent focus-visible:ring-ring flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none md:hidden"
         >
@@ -58,7 +74,10 @@ export function MobileMenu({
       <div
         id={PANEL_ID}
         onClick={(event) => {
-          if ((event.target as Element).closest("a")) setOpen(false);
+          if (!(event.target as Element).closest("a") || !open) return;
+          setOpen(false);
+          // The followed link is about to be hidden; keep keyboard position.
+          toggle.current?.focus();
         }}
         onSubmit={() => setOpen(false)}
         className={cn(

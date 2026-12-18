@@ -91,22 +91,17 @@ function checkPortfolioDownload(file) {
 async function openWorkspaceMenu(page) {
   const toggle = page.locator('button[aria-controls="workspace-menu"]');
   if (!(await toggle.isVisible())) return;
-  // A click before hydration may be dropped or replayed afterwards, so give
-  // each click time to land before trying again rather than toggling twice.
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if ((await toggle.getAttribute("aria-expanded")) === "true") return;
-    await toggle.click();
-    try {
-      await page.waitForSelector(
-        'button[aria-controls="workspace-menu"][aria-expanded="true"]',
-        { timeout: 3_000 },
-      );
-      return;
-    } catch {
-      // Not hydrated yet; retry.
-    }
-  }
-  throw new Error("Workspace menu did not open");
+  if ((await toggle.getAttribute("aria-expanded")) === "true") return;
+  // Click once, after hydration, so the click is neither dropped nor replayed.
+  await page.waitForSelector(
+    'button[aria-controls="workspace-menu"][data-hydrated]',
+    { timeout: 30_000 },
+  );
+  await toggle.click();
+  await page.waitForSelector(
+    'button[aria-controls="workspace-menu"][aria-expanded="true"]',
+    { timeout: 5_000 },
+  );
 }
 
 async function exitDemoAccount(page, context, intent) {
