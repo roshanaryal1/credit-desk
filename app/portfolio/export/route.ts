@@ -1,7 +1,9 @@
+import { recordExport } from "@/lib/audit/export";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
 import { renderPortfolioReviewPack } from "@/lib/portfolio/review-pack";
 import { syntheticPortfolioReviewPack } from "@/lib/queries/portfolio-review-pack";
+import { currentAnalyst } from "@/lib/session";
 
 function validDate(value: string): boolean {
   const date = Date.parse(value + "T00:00:00Z");
@@ -30,6 +32,12 @@ export async function GET(request: Request) {
     const pack = await syntheticPortfolioReviewPack(db, asOf, selectedClientId);
     if (!pack) return new Response("Client not found", { status: 404 });
     const result = renderPortfolioReviewPack(pack);
+    await recordExport(
+      db,
+      await currentAnalyst(),
+      { kind: "portfolio", asOf, clientId: selectedClientId },
+      result.digest,
+    );
     const suffix = selectedClientId ? "-" + selectedClientId : "";
     return new Response(result.markdown, {
       headers: {

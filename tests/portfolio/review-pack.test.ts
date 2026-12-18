@@ -19,6 +19,13 @@ vi.mock("@/lib/db/client", async (original) => ({
   ...(await original<typeof import("@/lib/db/client")>()),
   getDb: () => Promise.resolve(db),
 }));
+vi.mock("@/lib/session", () => ({
+  currentAnalyst: async () => ({
+    sessionId: "test-session",
+    displayName: "Synthetic analyst",
+    mode: "SHADOW",
+  }),
+}));
 
 const example: PortfolioClientSnapshot = {
   id: "cli_demo",
