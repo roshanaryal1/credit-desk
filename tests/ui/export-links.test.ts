@@ -15,8 +15,10 @@ async function sourceFiles(dir: string): Promise<string[]> {
   return nested.flat();
 }
 
-// Exports are audited (lib/audit/export.ts). next/link prefetches its href,
-// which would run the route handler and record an export nobody requested.
+// Exports are audited (lib/audit/export.ts). next/link prefetches its href.
+// The export routes refuse router requests (tests/audit/export-audit.test.ts),
+// so this is only an early warning: it sees literal <Link> tags, not aliased
+// imports or computed hrefs.
 it("links to audited export routes with plain anchors, never next/link", async () => {
   const offenders: string[] = [];
   for (const file of [
