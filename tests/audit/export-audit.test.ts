@@ -52,6 +52,30 @@ describe("export audit events", () => {
     await writeDataset(db, generate(DEV_PARAMS));
   }, 60_000);
 
+  it.each(["RSC", "Next-Router-Prefetch", "Next-Router-State-Tree"])(
+    "answers a router request (%s) with 204 and records nothing",
+    async (header) => {
+      const before = (await exportEvents("portfolio")).length;
+      const memoBefore = (await exportEvents("credit_memo")).length;
+      const portfolio = await exportPortfolio(
+        new Request("https://example.com/portfolio/export?asOf=" + DEMO_TODAY, {
+          headers: { [header]: "1" },
+        }),
+      );
+      const memo = await exportMemo(
+        new Request("https://example.com/credit-memos/x/export", {
+          headers: { [header]: "1" },
+        }),
+        { params: Promise.resolve({ id: "cli_0001" }) },
+      );
+      expect([portfolio.status, memo.status]).toEqual([204, 204]);
+      expect(await portfolio.text()).toBe("");
+      expect((await exportEvents("portfolio")).length).toBe(before);
+      expect((await exportEvents("credit_memo")).length).toBe(memoBefore);
+    },
+    60_000,
+  );
+
   it("records who exported the portfolio pack, its scope and digest", async () => {
     const res = await exportPortfolio(
       new Request("https://example.com/portfolio/export?asOf=" + DEMO_TODAY),

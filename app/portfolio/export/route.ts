@@ -1,4 +1,8 @@
-import { recordExport } from "@/lib/audit/export";
+import {
+  isRouterRequest,
+  recordExport,
+  routerRequestResponse,
+} from "@/lib/audit/export";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
 import { renderPortfolioReviewPack } from "@/lib/portfolio/review-pack";
@@ -16,6 +20,7 @@ function validDate(value: string): boolean {
 }
 
 export async function GET(request: Request) {
+  if (isRouterRequest(request)) return routerRequestResponse();
   const url = new URL(request.url);
   const asOf = url.searchParams.get("asOf") ?? DEMO_TODAY;
   const selectedClientId = url.searchParams.get("client");

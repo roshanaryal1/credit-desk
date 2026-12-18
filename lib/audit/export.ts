@@ -13,6 +13,28 @@ export type ExportScope =
   | { kind: "portfolio"; asOf: string; clientId: string | null }
   | { kind: "credit_memo"; asOf: string; clientId: string };
 
+/**
+ * Next router and prefetch requests carry these headers; a real download (a
+ * plain anchor or a typed URL) never does. Export routes answer them with
+ * 204 and no audit event, so no link style can record an export by prefetch.
+ */
+const ROUTER_HEADERS = [
+  "rsc",
+  "next-router-prefetch",
+  "next-router-state-tree",
+];
+
+export function isRouterRequest(request: Request): boolean {
+  return ROUTER_HEADERS.some((name) => request.headers.has(name));
+}
+
+export function routerRequestResponse(): Response {
+  return new Response(null, {
+    status: 204,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
 export function contentDigest(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
 }
