@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 
+import { contentDigest, recordExport } from "@/lib/audit/export";
 import { draftMemoFromSyntheticClient } from "@/lib/credit/memo-demo";
 import { clientEvidenceRequirements } from "@/lib/credit/evidence-checklist";
 import { DEMO_TODAY } from "@/lib/demo";
@@ -7,6 +8,7 @@ import { renderSyntheticMemoMarkdown } from "@/lib/credit/memo-export";
 import { getDb } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import { fundsInUseByClient } from "@/lib/queries/book";
+import { currentAnalyst } from "@/lib/session";
 
 export async function GET(
   _request: Request,
@@ -32,6 +34,13 @@ export async function GET(
   });
   const checklist = await clientEvidenceRequirements(db, id, DEMO_TODAY);
   const markdown = renderSyntheticMemoMarkdown(memo, checklist);
+  const digest = contentDigest(markdown);
+  await recordExport(
+    db,
+    await currentAnalyst(),
+    { kind: "credit_memo", asOf: DEMO_TODAY, clientId: id },
+    digest,
+  );
   return new Response(markdown, {
     status: 200,
     headers: {
@@ -40,6 +49,7 @@ export async function GET(
         'attachment; filename="credit-memo-' + id + '-DRAFT.md"',
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      "X-Memo-Digest": digest,
     },
   });
 }
