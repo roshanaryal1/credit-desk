@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 
-import { contentDigest, recordExport } from "@/lib/audit/export";
+import {
+  contentDigest,
+  isRouterRequest,
+  recordExport,
+  routerRequestResponse,
+} from "@/lib/audit/export";
 import { draftMemoFromSyntheticClient } from "@/lib/credit/memo-demo";
 import { clientEvidenceRequirements } from "@/lib/credit/evidence-checklist";
 import { DEMO_TODAY } from "@/lib/demo";
@@ -11,9 +16,10 @@ import { fundsInUseByClient } from "@/lib/queries/book";
 import { currentAnalyst } from "@/lib/session";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: RouteContext<"/credit-memos/[id]/export">,
 ) {
+  if (isRouterRequest(request)) return routerRequestResponse();
   const { id } = await params;
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     return new Response("Not found", { status: 404 });

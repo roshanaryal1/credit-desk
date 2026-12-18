@@ -34,13 +34,15 @@ export default function OverviewPage() {
           <p className="num text-sm font-semibold">
             {businessDate(DEMO_TODAY)}
           </p>
-          <Link
+          {/* A plain anchor: next/link would prefetch the route handler, and
+              every export is audited (see lib/audit/export.ts). */}
+          <a
             href={`/portfolio/export?asOf=${DEMO_TODAY}`}
             className="text-primary mt-2 block text-xs font-semibold underline underline-offset-4 focus-visible:ring-2"
             download
           >
             Download synthetic review pack
-          </Link>
+          </a>
         </div>
       </header>
       <Suspense fallback={<Loading label="Loading portfolio position..." />}>
