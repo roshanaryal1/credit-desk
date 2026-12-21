@@ -87,6 +87,23 @@ function checkPortfolioDownload(file) {
     );
 }
 
+/** Below md the account and navigation sit behind the workspace menu button. */
+async function openWorkspaceMenu(page) {
+  const toggle = page.locator('button[aria-controls="workspace-menu"]');
+  if (!(await toggle.isVisible())) return;
+  if ((await toggle.getAttribute("aria-expanded")) === "true") return;
+  // Click once, after hydration, so the click is neither dropped nor replayed.
+  await page.waitForSelector(
+    'button[aria-controls="workspace-menu"][data-hydrated]',
+    { timeout: 30_000 },
+  );
+  await toggle.click();
+  await page.waitForSelector(
+    'button[aria-controls="workspace-menu"][aria-expanded="true"]',
+    { timeout: 5_000 },
+  );
+}
+
 async function exitDemoAccount(page, context, intent) {
   // A browser-only fixture proves both cookie names are removed even for
   // read-only public accounts, which cannot set review mode themselves.
@@ -101,6 +118,7 @@ async function exitDemoAccount(page, context, intent) {
     },
   ]);
   const label = intent === "switch" ? "Switch role" : "Sign out";
+  await openWorkspaceMenu(page);
   const button = page.getByRole("button", { name: label, exact: true });
   await button.focus();
   await page.keyboard.press("Enter");
@@ -821,6 +839,7 @@ try {
             result: "PASS",
           });
         }
+        await openWorkspaceMenu(demoPage);
         const account = demoPage.getByRole("region", {
           name: "Current demo account",
           exact: true,
@@ -858,6 +877,7 @@ try {
         publicSignIns++;
         await demoPage.waitForURL((url) => url.pathname === nextRole.home);
         await waitForRenderedContent(demoPage);
+        await openWorkspaceMenu(demoPage);
         await demoPage
           .getByRole("region", { name: "Current demo account", exact: true })
           .getByText(nextRole.name, { exact: true })

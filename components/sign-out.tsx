@@ -8,7 +8,10 @@ import { currentDemoPersona } from "@/lib/demo-session";
 import { DEMO_PERSONAS } from "@/lib/demo-personas";
 import { currentSession } from "@/lib/identity/current";
 
-/** Keep account and exit controls visible directly below the workspace logo. */
+/**
+ * Account and exit controls, directly below the workspace logo from md up and
+ * first in the workspace menu panel on narrow screens.
+ */
 export async function SignOut() {
   const session = await currentSession();
   if (session) return <VerifiedAccount session={session} />;

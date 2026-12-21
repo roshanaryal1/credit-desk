@@ -100,3 +100,38 @@ describe("proxy matcher", () => {
     expect(matches("/login")).toBe(true);
   });
 });
+
+describe("not-found handling (#228)", () => {
+  it("returns 404 for an unknown URL instead of redirecting to the persona home", async () => {
+    const res = await request("/does-not-exist", { persona: "ANALYST" });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toContain(
+      "/_not-found-page",
+    );
+  });
+
+  it("still sends an unauthenticated visitor to sign-in for a known route", async () => {
+    const res = await request("/queue", {});
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toContain("/login?next=");
+  });
+
+  it("returns 404 before streaming for a record that does not exist", async () => {
+    for (const path of [
+      "/clients/nope",
+      "/credit-memos/nope",
+      "/batches/bat_missing",
+      "/trust/replay/dec_missing",
+      "/clients/%E0%A4%A",
+    ]) {
+      const res = await request(path, { persona: "ANALYST" });
+      expect(res.status, path).toBe(404);
+    }
+  });
+
+  it("lets unscoped pages through without a record lookup", async () => {
+    const res = await request("/queue", { persona: "ANALYST" });
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+});

@@ -237,9 +237,11 @@ reopens it (X16). Thresholds live in the same config file.
 | FACILITY_UTILISATION | Facility nearly full | Funds in use over 90% of the client's facility limit | Low |
 
 `scripts/watch.ts --as-of=YYYY-MM-DD` runs one date; `--from --to` runs a
-range. `/api/watch/run` runs `DEMO_TODAY` for an optional Vercel Cron job; it
-is exempt from the password gate and requires `Authorization: Bearer
-$CRON_SECRET` (C13).
+range. `/api/watch/run` runs `DEMO_TODAY` on request; it is exempt from the
+password gate and requires `Authorization: Bearer $CRON_SECRET` (C13). The
+demo business date is fixed and labelled in the UI, so no cron is scheduled:
+repeated runs of the same date are idempotent no-ops. A scheduled run needs a
+business-date service in `Pacific/Auckland` first (#213).
 
 ## 8. Agent (`lib/agent/`)
 
