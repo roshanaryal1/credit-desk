@@ -23,9 +23,10 @@ it("upgrades the v1 journal without losing records or append-only protection", a
     );
     const entries: { tag: string }[] = journal.entries;
     const cutover = 9;
-    expect(entries.slice(cutover, cutover + 2).map(({ tag }) => tag)).toEqual([
+    expect(entries.slice(cutover, cutover + 3).map(({ tag }) => tag)).toEqual([
       "0009_snapshot_write_cutover",
       "0010_append_only_decisions_and_truncate",
+      "0011_public_demo_events",
     ]);
     await mkdir(path.join(folder, "meta"));
     for (const entry of entries.slice(0, cutover + 1))
@@ -63,6 +64,7 @@ it("upgrades the v1 journal without losing records or append-only protection", a
       ),
     );
     expect(await db.select().from(schema.auditEvents)).toHaveLength(1);
+    expect(await db.select().from(schema.publicDemoEvents)).toEqual([]);
     expect(await db.select().from(schema.ingestionEvents)).toEqual([]);
     expect(await db.select().from(schema.ingestionSyncJobs)).toEqual([]);
     expect(await db.select().from(schema.creditCaseEvents)).toEqual([]);

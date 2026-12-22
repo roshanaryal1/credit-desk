@@ -6,7 +6,7 @@ import { Chip, DecisionChip } from "@/components/chips";
 import { Loading, PageHeader } from "@/components/page";
 import { TrustTabs } from "@/components/trust-tabs";
 import { instant } from "@/lib/format";
-import { decisionRecords } from "@/lib/queries/trust";
+import { replayRecords } from "@/lib/queries/trust";
 
 export const metadata = { title: "Replay" };
 
@@ -27,7 +27,7 @@ export default function ReplayListPage() {
 
 async function ReplayList() {
   await connection();
-  const records = (await decisionRecords()).reverse().slice(0, 100);
+  const records = await replayRecords();
   if (records.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -53,6 +53,7 @@ async function ReplayList() {
             {instant(new Date(r.decidedAt))}
           </span>
           {r.simulated ? <Chip tone="neutral">Simulated</Chip> : null}
+          {r.practice ? <Chip tone="neutral">Your demo session</Chip> : null}
           {r.mode === "ASSIST" ? <Chip tone="info">Assist mode</Chip> : null}
         </li>
       ))}

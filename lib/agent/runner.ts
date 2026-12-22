@@ -3,7 +3,9 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
 
 import { CONFIG_VERSION } from "@/lib/checks/config";
 import type { Db } from "@/lib/db/client";
+import { insertSandboxEvent } from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
+import type { PublicDemoScope } from "@/lib/public-demo";
 
 import { AGENT_LIMITS } from "./config";
 import { DeadlineExceeded, type LlmClient } from "./llm";
@@ -42,6 +44,7 @@ export interface RunOutcome {
 
 export interface RunOptions {
   codeSha: string;
+  sandbox?: PublicDemoScope;
   now?: () => number;
   log?: (line: Record<string, unknown>) => void;
 }
@@ -355,37 +358,34 @@ async function runAgentLoop(
     toolResponses: capturedToolResponses,
     records: tools.evidence.recordsAtRun(),
   });
-  // The run, original evidence and explanation commit together, so resuming never treats
-  // a run as done when its explanation was not saved.
-  await db.transaction(async (tx) => {
-    await tx.insert(t.agentRuns).values({
-      id: runId,
-      subjectType: subject.type,
-      subjectId: subject.id,
-      provider: llm.provider,
-      model: llm.model,
-      promptVersion: PROMPT_VERSION,
-      configVersion: CONFIG_VERSION,
-      codeSha: opts.codeSha,
-      attempts,
-      status,
-      tokensIn,
-      tokensOut,
-      latencyMs,
-      asOfDate: subject.asOf,
-      evidenceManifestRequired: true,
-    });
-    await tx.insert(t.agentEvidenceManifests).values({
-      runId,
-      clientId: subject.clientId,
-      asOfDate: subject.asOf,
-      validatorVersion: originalEvidence.body.validatorVersion,
-      canonicalJson: originalEvidence.canonicalText,
-      sha256: originalEvidence.digest,
-    });
-    const value = result?.value;
-    if (value) {
-      await tx.insert(t.explanations).values({
+  const run = {
+    id: runId,
+    subjectType: subject.type,
+    subjectId: subject.id,
+    provider: llm.provider,
+    model: llm.model,
+    promptVersion: PROMPT_VERSION,
+    configVersion: CONFIG_VERSION,
+    codeSha: opts.codeSha,
+    attempts,
+    status,
+    tokensIn,
+    tokensOut,
+    latencyMs,
+    asOfDate: subject.asOf,
+    evidenceManifestRequired: true,
+  };
+  const manifest = {
+    runId,
+    clientId: subject.clientId,
+    asOfDate: subject.asOf,
+    validatorVersion: originalEvidence.body.validatorVersion,
+    canonicalJson: originalEvidence.canonicalText,
+    sha256: originalEvidence.digest,
+  };
+  const value = result?.value;
+  const explanation: typeof t.explanations.$inferSelect | null = value
+    ? {
         id: `exp_${runId}`,
         agentRunId: runId,
         summary: value.summary,
@@ -399,9 +399,28 @@ async function runAgentLoop(
         citedEvidenceIds: value.cited_evidence_ids,
         validationStatus: status === "PASSED" ? "PASSED" : "FAILED",
         validationErrors: errors,
-      });
-    }
-  });
+      }
+    : null;
+  // Publish the run, evidence and explanation together.
+  if (opts.sandbox) {
+    const createdAt = new Date();
+    await insertSandboxEvent(db, opts.sandbox, "run", {
+      id: runId,
+      subjectId: subject.id,
+      createdAt,
+      data: {
+        run: { ...run, createdAt: createdAt.toISOString() },
+        manifest: { ...manifest, createdAt: createdAt.toISOString() },
+        explanation,
+      },
+    });
+  } else {
+    await db.transaction(async (tx) => {
+      await tx.insert(t.agentRuns).values(run);
+      await tx.insert(t.agentEvidenceManifests).values(manifest);
+      if (explanation) await tx.insert(t.explanations).values(explanation);
+    });
+  }
 
   log({
     event: "agent_run",

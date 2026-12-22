@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 import {
   DecisionChip,
   RecommendationChip,
@@ -35,6 +37,7 @@ export async function InvoicePanel({
   batchId: string;
 }) {
   const analyst = await currentAnalyst();
+  if (!analyst) redirect("/login");
   const readOnly = !(await canPerformDemoWrite());
   const data = await getInvoiceReview(invoiceId, analyst, batchId, readOnly);
   if (!data) {

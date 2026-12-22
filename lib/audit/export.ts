@@ -3,6 +3,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 
 import type { Db } from "@/lib/db/client";
+import { insertSandboxAudit } from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
 import type { Analyst } from "@/lib/trust/decide";
 
@@ -43,19 +44,25 @@ export function exportActor(analyst: Analyst): string {
   return `${analyst.displayName} (${analyst.sessionId.slice(0, 8)})`;
 }
 
-/** Writes one EXPORT audit event. Callers must not serve the export if this throws. */
+/**
+ * Writes one EXPORT audit event. Callers must not serve the export if this throws.
+ * One-click visitors record into their own practice log, never the shared one.
+ */
 export async function recordExport(
   db: Db,
   analyst: Analyst,
   scope: ExportScope,
   digest: string,
 ): Promise<void> {
-  await db.insert(t.auditEvents).values({
+  const event = {
     id: `aud_export_${randomUUID().slice(0, 16)}`,
     actor: exportActor(analyst),
     action: "EXPORT",
     entityType: scope.kind,
     entityId: scope.clientId ?? "portfolio",
     payload: { asOf: scope.asOf, clientId: scope.clientId, digest },
-  });
+    createdAt: new Date(),
+  };
+  if (analyst.sandbox) await insertSandboxAudit(db, analyst.sandbox, event);
+  else await db.insert(t.auditEvents).values(event);
 }

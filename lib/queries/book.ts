@@ -4,6 +4,8 @@ import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 
 import { CONFIG_VERSION } from "@/lib/checks/config";
 import { getDb } from "@/lib/db/client";
+import { sandboxDecisions } from "@/lib/db/public-sandbox";
+import { currentPublicDemoScope } from "@/lib/demo-session";
 import * as t from "@/lib/db/schema";
 import { DEMO_TODAY } from "@/lib/demo";
 
@@ -70,6 +72,12 @@ export async function listBatches() {
         .from(t.decisions)
     ).map((d) => d.invoiceId),
   );
+  for (const decision of await sandboxDecisions(
+    db,
+    await currentPublicDemoScope(),
+  )) {
+    decided.add(decision.invoiceId);
+  }
   const sevByInvoice = new Map<string, string[]>();
   for (const f of findings)
     sevByInvoice.set(f.invoiceId, [
@@ -130,6 +138,9 @@ export async function getBatch(batchId: string) {
     : [];
   const latestDecision = new Map<string, (typeof decisions)[number]>();
   for (const d of decisions) latestDecision.set(d.invoiceId, d);
+  for (const d of await sandboxDecisions(db, await currentPublicDemoScope())) {
+    if (ids.includes(d.invoiceId)) latestDecision.set(d.invoiceId, d);
+  }
 
   const rows = invoices.map(({ invoice, debtorName }) => {
     const mine = findings.filter((f) => f.invoiceId === invoice.id);

@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET as exportMemo } from "@/app/credit-memos/[id]/export/route";
 import { GET as exportPortfolio } from "@/app/portfolio/export/route";
@@ -10,18 +10,22 @@ import { DEV_PARAMS, generate } from "@/lib/seed/generate";
 import { writeDataset } from "@/lib/seed/write";
 
 let db: Db;
-const mocks = vi.hoisted(() => ({ failAudit: false }));
+const signedIn = {
+  sessionId: "export-session-1234",
+  displayName: "Synthetic analyst",
+  mode: "SHADOW",
+};
+const mocks = vi.hoisted(() => ({
+  failAudit: false,
+  analyst: null as Record<string, unknown> | null,
+}));
 
 vi.mock("@/lib/db/client", async (original) => ({
   ...(await original<typeof import("@/lib/db/client")>()),
   getDb: () => Promise.resolve(db),
 }));
 vi.mock("@/lib/session", () => ({
-  currentAnalyst: async () => ({
-    sessionId: "export-session-1234",
-    displayName: "Synthetic analyst",
-    mode: "SHADOW",
-  }),
+  currentAnalyst: async () => mocks.analyst,
 }));
 vi.mock("@/lib/audit/export", async (original) => {
   const real = await original<typeof import("@/lib/audit/export")>();
@@ -47,6 +51,10 @@ async function exportEvents(entityType: string) {
 }
 
 describe("export audit events", () => {
+  beforeEach(() => {
+    mocks.analyst = signedIn;
+  });
+
   beforeAll(async () => {
     db = await createMemoryDb();
     await writeDataset(db, generate(DEV_PARAMS));
@@ -119,6 +127,52 @@ describe("export audit events", () => {
     expect(res.status).toBe(404);
     expect(await exportEvents("credit_memo")).toHaveLength(before);
   });
+
+  it("keeps a one-click visitor's exports out of the shared audit log", async () => {
+    const shared = (await db.select().from(t.auditEvents)).length;
+    const [client] = await db.select().from(t.clients).limit(1);
+    mocks.analyst = {
+      ...signedIn,
+      sessionId: "visitor-a",
+      sandbox: {
+        sessionId: "visitor-a",
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    };
+    const portfolio = await exportPortfolio(
+      new Request("https://example.com/portfolio/export?asOf=" + DEMO_TODAY),
+    );
+    const memo = await exportMemo(
+      new Request("https://example.com/credit-memos/x/export"),
+      { params: Promise.resolve({ id: client!.id }) } as never,
+    );
+    expect([portfolio.status, memo.status]).toEqual([200, 200]);
+    expect(await db.select().from(t.auditEvents)).toHaveLength(shared);
+    const own = await db.select().from(t.publicDemoEvents);
+    expect(own.map((e) => [e.sessionId, e.kind, e.subjectId]).sort()).toEqual(
+      [
+        ["visitor-a", "audit", client!.id],
+        ["visitor-a", "audit", "portfolio"],
+      ].sort(),
+    );
+    expect(
+      own.every((e) => (e.data as { action: string }).action === "EXPORT"),
+    ).toBe(true);
+  }, 60_000);
+
+  it("refuses an export without a verified session", async () => {
+    mocks.analyst = null;
+    const shared = (await db.select().from(t.auditEvents)).length;
+    const portfolio = await exportPortfolio(
+      new Request("https://example.com/portfolio/export?asOf=" + DEMO_TODAY),
+    );
+    const memo = await exportMemo(
+      new Request("https://example.com/credit-memos/x/export"),
+      { params: Promise.resolve({ id: "cli_0001" }) },
+    );
+    expect([portfolio.status, memo.status]).toEqual([401, 401]);
+    expect(await db.select().from(t.auditEvents)).toHaveLength(shared);
+  }, 60_000);
 
   it("does not serve an export it could not audit", async () => {
     mocks.failAudit = true;

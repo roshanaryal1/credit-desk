@@ -1,3 +1,4 @@
+import type { SessionPayload } from "./auth";
 import type { DemoPersona } from "./demo-personas";
 
 /**
@@ -13,6 +14,18 @@ export const PUBLIC_DEMO_ACCOUNT_EMAILS: Record<DemoPersona, string> = {
 };
 
 export const PUBLIC_DEMO_TTL_SECONDS = 60 * 60;
+
+export interface PublicDemoScope {
+  sessionId: string;
+  expiresAt: Date;
+}
+
+export function publicDemoScope(
+  session: SessionPayload | null,
+): PublicDemoScope | undefined {
+  if (!session?.publicDemo) return undefined;
+  return { sessionId: session.sid, expiresAt: new Date(session.exp * 1000) };
+}
 
 /**
  * Two explicit switches reduce accidental exposure. The operator must ALSO

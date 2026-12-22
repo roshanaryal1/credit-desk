@@ -4,6 +4,8 @@ import { CHECK_CONFIG, CONFIG_VERSION } from "@/lib/checks/config";
 import { buildCheckContext } from "@/lib/checks/context";
 import { readCapturedRunEvidence } from "@/lib/agent/manifest";
 import type { Db } from "@/lib/db/client";
+import { sandboxDecisions, sandboxEvents } from "@/lib/db/public-sandbox";
+import type { PublicDemoScope } from "@/lib/public-demo";
 import * as t from "@/lib/db/schema";
 import { storedExplanationUsable } from "@/lib/agent/stored-validation";
 
@@ -58,6 +60,7 @@ export function findingEvidenceIds(
 export async function loadReviewedState(
   db: Pick<Db, "select">,
   invoiceId: string,
+  sandbox?: PublicDemoScope,
 ) {
   const [panel] = await db
     .select({
@@ -77,7 +80,7 @@ export async function loadReviewedState(
     panel.batch.clientId !== panel.invoice.clientId
   )
     throw Error("Invoice review crosses a client boundary");
-  const [context, findings, decisions] = await Promise.all([
+  const [context, findings, sharedDecisions, ownDecisions] = await Promise.all([
     // The context loader only reads; the transaction supplies the same MVCC snapshot.
     buildCheckContext(db as Db, invoiceId),
     db
@@ -95,23 +98,60 @@ export async function loadReviewedState(
       .from(t.decisions)
       .where(eq(t.decisions.invoiceId, invoiceId))
       .orderBy(asc(t.decisions.decidedAt), asc(t.decisions.id)),
+    sandboxDecisions(db, sandbox, invoiceId),
   ]);
-  const explanation = await latestExplanation(db, invoiceId);
-  const capture = explanation
-    ? await readCapturedRunEvidence(db, explanation)
-    : null;
-  if (capture?.status === "FAILED")
-    throw Error("Invoice evidence capture is invalid");
-  const boundId = decisions[0]?.explanationIdAtDecision;
-  const [boundExplanation] = boundId
-    ? await db
-        .select({
-          recommendation: t.explanations.recommendation,
-          validationStatus: t.explanations.validationStatus,
-        })
-        .from(t.explanations)
-        .where(eq(t.explanations.id, boundId))
+  const decisions = [...sharedDecisions, ...ownDecisions];
+  const ownRuns = sandbox
+    ? await sandboxEvents(db, sandbox, "run", { subjectId: invoiceId }).orderBy(
+        desc(t.publicDemoEvents.createdAt),
+        desc(t.publicDemoEvents.id),
+      )
     : [];
+  const latest = ownRuns.find(
+    ({ data }) =>
+      data.explanation &&
+      data.run.subjectType === "INVOICE" &&
+      data.run.configVersion === CONFIG_VERSION,
+  )?.data;
+  let explanation = latest?.explanation
+    ? {
+        explanation: latest.explanation,
+        run: { ...latest.run, createdAt: new Date(latest.run.createdAt) },
+      }
+    : await latestExplanation(db, invoiceId);
+  const capture = explanation
+    ? await readCapturedRunEvidence(
+        db,
+        explanation,
+        latest && {
+          ...latest.manifest,
+          createdAt: new Date(latest.manifest.createdAt),
+        },
+      )
+    : null;
+  if (capture?.status === "FAILED") {
+    if (!latest) throw Error("Invoice evidence capture is invalid");
+    explanation = null;
+  }
+  const boundId = decisions[0]?.explanationIdAtDecision;
+  const ownBound = ownRuns.find(({ data }) => data.explanation?.id === boundId)
+    ?.data.explanation;
+  const [boundExplanation] = ownBound
+    ? [
+        {
+          recommendation: ownBound.recommendation,
+          validationStatus: ownBound.validationStatus,
+        },
+      ]
+    : boundId
+      ? await db
+          .select({
+            recommendation: t.explanations.recommendation,
+            validationStatus: t.explanations.validationStatus,
+          })
+          .from(t.explanations)
+          .where(eq(t.explanations.id, boundId))
+      : [];
   const agentIds = [
     ...new Set([
       ...(explanation?.explanation.citedEvidenceIds ?? []),

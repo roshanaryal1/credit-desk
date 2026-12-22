@@ -183,6 +183,21 @@ function linkMatches(
   );
 }
 
+export function verifySnapshotLinks(
+  snap: Omit<SnapshotRow, "createdAt">,
+  previous: Pick<SnapshotRow, "sha256" | "schemaVersion"> | null | undefined,
+  successor: Omit<SnapshotRow, "createdAt"> | null | undefined,
+): VerifyResult {
+  return {
+    checksumMatches: checksumMatches(snap),
+    // A matching pointer alone misses changes to the successor's hashed link.
+    chainMatches:
+      linkMatches(snap, previous) &&
+      (!successor ||
+        (linkMatches(successor, snap) && checksumMatches(successor))),
+  };
+}
+
 /** Checks a stored snapshot's checksum and its links to adjacent snapshots. */
 export async function verifySnapshot(
   db: Pick<Db, "select">,
@@ -243,15 +258,7 @@ export async function readVerifiedSnapshot(
   if (!row) return null;
   return {
     snap: row.snap,
-    verification: {
-      checksumMatches: checksumMatches(row.snap),
-      // A matching pointer alone misses changes to the successor's hashed link.
-      chainMatches:
-        linkMatches(row.snap, row.previous) &&
-        (!row.successor ||
-          (linkMatches(row.successor, row.snap) &&
-            checksumMatches(row.successor))),
-    },
+    verification: verifySnapshotLinks(row.snap, row.previous, row.successor),
   };
 }
 

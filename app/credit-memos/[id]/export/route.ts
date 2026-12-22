@@ -24,6 +24,8 @@ export async function GET(
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     return new Response("Not found", { status: 404 });
   }
+  const analyst = await currentAnalyst();
+  if (!analyst) return new Response("Sign in required", { status: 401 });
   const db = await getDb();
   const [client] = await db
     .select()
@@ -43,7 +45,7 @@ export async function GET(
   const digest = contentDigest(markdown);
   await recordExport(
     db,
-    await currentAnalyst(),
+    analyst,
     { kind: "credit_memo", asOf: DEMO_TODAY, clientId: id },
     digest,
   );

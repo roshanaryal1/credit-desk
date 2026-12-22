@@ -1,8 +1,14 @@
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte } from "drizzle-orm";
 
 import { daysBetween } from "@/lib/dates";
 import type { Db } from "@/lib/db/client";
+import {
+  sandboxDecisions,
+  sandboxIncidentHistory,
+} from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
+import { DEMO_TODAY } from "@/lib/demo";
+import { currentPublicDemoScope } from "@/lib/demo-session";
 
 /** Synthetic client-scoped event. No production client authorization here. */
 export interface ClientActivity {
@@ -114,7 +120,16 @@ export async function getClientActivity(
   const invoiceIds = invoices.map((r) => r.id);
   const incidentIds = incidents.map((r) => r.id);
   const caseIds = cases.map((r) => r.id);
-  const [fundings, decisions, incidentActions, caseEvents] = await Promise.all([
+  const sandbox =
+    asOf === DEMO_TODAY ? await currentPublicDemoScope() : undefined;
+  const [
+    fundings,
+    decisions,
+    incidentActions,
+    caseEvents,
+    ownDecisions,
+    ownIncidents,
+  ] = await Promise.all([
     invoiceIds.length
       ? db
           .select()
@@ -144,6 +159,8 @@ export async function getClientActivity(
           .from(t.creditCaseEvents)
           .where(inArray(t.creditCaseEvents.caseId, caseIds))
       : [],
+    sandboxDecisions(db, sandbox),
+    sandboxIncidentHistory(db, sandbox),
   ]);
 
   const events: ClientActivity[] = batches.map((row) => ({
@@ -182,8 +199,13 @@ export async function getClientActivity(
         "&asOf=" +
         encodeURIComponent(asOf),
     });
-  for (const row of decisions) {
-    const date = nzDateOfInstant(row.decidedAt);
+  const decisionDates = [
+    ...decisions.map((row) => ({ row, date: nzDateOfInstant(row.decidedAt) })),
+    ...ownDecisions
+      .filter((row) => invoiceIds.includes(row.invoiceId))
+      .map((row) => ({ row, date: asOf })),
+  ];
+  for (const { row, date } of decisionDates) {
     if (date > asOf) continue;
     events.push({
       id: "decision:" + row.id,
@@ -198,8 +220,16 @@ export async function getClientActivity(
       href: "/trust/replay/" + encodeURIComponent(row.id),
     });
   }
-  for (const row of incidentActions) {
-    const date = nzDateOfInstant(row.occurredAt);
+  const incidentDates = [
+    ...incidentActions.map((row) => ({
+      row,
+      date: nzDateOfInstant(row.occurredAt),
+    })),
+    ...ownIncidents
+      .filter((row) => incidentIds.includes(row.incidentId))
+      .map((row) => ({ row, date: asOf })),
+  ];
+  for (const { row, date } of incidentDates) {
     if (date > asOf) continue;
     events.push({
       id: "incident-action:" + row.id,

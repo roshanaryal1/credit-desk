@@ -28,6 +28,10 @@ GRANT SELECT, INSERT ON public.decisions, public.decision_snapshots,
   public.incident_events, public.findings,
   public.credit_case_events, public.ingestion_events TO credit_desk_app;
 
+-- Visitor practice data permits appends and expiry cleanup only. The delete
+-- policy on public_demo_events filters out unexpired rows.
+GRANT SELECT, INSERT, DELETE ON public.public_demo_events TO credit_desk_app;
+
 -- Rate-limit events are pruned past the 24 hour retention window (issue 236).
 GRANT SELECT, INSERT, DELETE ON public.rate_limit_events TO credit_desk_app;
 

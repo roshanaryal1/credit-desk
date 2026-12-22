@@ -4,10 +4,7 @@ import { count, eq, sql } from "drizzle-orm";
 
 import { closeDb, getDb } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
-import {
-  REQUIRED_DEMO_TABLES,
-  assessDemoReadiness,
-} from "@/lib/deploy/demo-readiness";
+import { assessDemoReadiness } from "@/lib/deploy/demo-readiness";
 
 const DEMO_BORROWER_ID = "cli_0001";
 
@@ -36,7 +33,11 @@ async function main() {
   let batchCount = 0;
   let findingCount = 0;
   let pinnedClientFound = false;
-  if (REQUIRED_DEMO_TABLES.every((table) => foundTables.includes(table))) {
+  if (
+    ["clients", "invoices", "batches", "findings"].every((table) =>
+      foundTables.includes(table),
+    )
+  ) {
     const [clients, invoices, batches, findings, pinned] = await Promise.all([
       db.select({ n: count() }).from(t.clients),
       db.select({ n: count() }).from(t.invoices),

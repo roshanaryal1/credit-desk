@@ -32,6 +32,9 @@ export async function GET(request: Request) {
     return new Response("Invalid synthetic portfolio scope", { status: 400 });
   }
 
+  const analyst = await currentAnalyst();
+  if (!analyst) return new Response("Sign in required", { status: 401 });
+
   try {
     const db = await getDb();
     const pack = await syntheticPortfolioReviewPack(db, asOf, selectedClientId);
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
     const result = renderPortfolioReviewPack(pack);
     await recordExport(
       db,
-      await currentAnalyst(),
+      analyst,
       { kind: "portfolio", asOf, clientId: selectedClientId },
       result.digest,
     );

@@ -3,11 +3,24 @@ import "server-only";
 import { and, asc, desc, eq, lte } from "drizzle-orm";
 
 import { getDb, type Db } from "@/lib/db/client";
+import { sandboxIncidentHistory } from "@/lib/db/public-sandbox";
 import * as t from "@/lib/db/schema";
+import { DEMO_TODAY } from "@/lib/demo";
+import { currentPublicDemoScope } from "@/lib/demo-session";
 import { incidentEventsAsOf } from "@/lib/watch/as-of-events";
 import { readCapturedRunEvidence } from "@/lib/agent/manifest";
 import { resolveCapturedEvidence } from "./evidence";
 import { storedExplanationUsable } from "@/lib/agent/stored-validation";
+
+/** Practice actions appear on the current demo screen, whose calendar is frozen. */
+export async function currentPracticeIncidentHistory(
+  db: Db,
+  asOf: string,
+  incidentId?: string,
+) {
+  if (asOf !== DEMO_TODAY) return [];
+  return sandboxIncidentHistory(db, await currentPublicDemoScope(), incidentId);
+}
 
 /** Incidents first detected on or before the as-of date, with current status. */
 export async function incidentsAsOf(asOf: string, providedDb?: Db) {
@@ -28,7 +41,11 @@ export async function incidentsAsOf(asOf: string, providedDb?: Db) {
     .from(t.incidentEvents)
     .orderBy(asc(t.incidentEvents.occurredAt));
   const latest = new Map<string, (typeof events)[number]>();
-  for (const e of incidentEventsAsOf(events, asOf)) latest.set(e.incidentId, e);
+  for (const e of [
+    ...incidentEventsAsOf(events, asOf),
+    ...(await currentPracticeIncidentHistory(db, asOf)),
+  ])
+    latest.set(e.incidentId, e);
   return rows.map((r) => ({
     ...r.incident,
     clientName: r.clientName,
@@ -82,7 +99,10 @@ export async function incidentDetail(incidentId: string, asOf: string) {
       capture?.status === "PASSED" ? "CAPTURED" : "LEGACY_RECONSTRUCTION",
     latestDetection: visible[0] ?? null,
     detectionCount: visible.length,
-    events: incidentEventsAsOf(events, asOf),
+    events: [
+      ...incidentEventsAsOf(events, asOf),
+      ...(await currentPracticeIncidentHistory(db, asOf, incidentId)),
+    ],
     explained: capture?.status === "FAILED" ? null : usable,
   };
 }

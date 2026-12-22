@@ -1,5 +1,6 @@
 /** Pure, non-mutating synthetic demo readiness assessment. */
 export const REQUIRED_DEMO_TABLES = [
+  "public_demo_events",
   "clients",
   "debtors",
   "invoices",
