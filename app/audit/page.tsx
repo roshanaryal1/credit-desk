@@ -18,6 +18,7 @@ const ACTIONS: Record<
   DECISION_REJECT: { label: "Rejected", tone: "high" },
   INCIDENT_ACKNOWLEDGED: { label: "Acknowledged", tone: "info" },
   INCIDENT_RESOLVED: { label: "Resolved", tone: "neutral" },
+  EXPORT: { label: "Exported", tone: "info" },
 };
 
 export default function AuditPage({ searchParams }: PageProps<"/audit">) {
@@ -25,7 +26,7 @@ export default function AuditPage({ searchParams }: PageProps<"/audit">) {
     <>
       <PageHeader
         title="Audit log"
-        description="Decisions and incident actions, newest first. Shared entries are immutable. One-click practice entries expire with your session. Names are self-declared at sign-in."
+        description="Every decision, incident action and export, newest first. Shared entries cannot be edited or deleted. One-click practice entries expire with your session. Names are self-declared at sign-in, not verified."
       />
       <Suspense fallback={<Loading label="Loading the audit log..." />}>
         <AuditTable searchParams={searchParams} />
@@ -89,6 +90,8 @@ async function AuditTable({
                 promptVersion?: string | null;
                 findings?: string[];
                 simulated?: boolean;
+                asOf?: string;
+                digest?: string;
               };
               return (
                 <tr key={e.id} className="align-top">
@@ -112,6 +115,15 @@ async function AuditTable({
                       <span className="block">
                         {p.mode === "SHADOW" ? "Shadow mode" : "Assist mode"}
                         {p.simulated ? ", simulated history" : ""}
+                      </span>
+                    ) : null}
+                    {e.action === "EXPORT" ? (
+                      <span className="block">
+                        {e.entityType === "credit_memo"
+                          ? "Credit memo"
+                          : "Portfolio pack"}
+                        {p.asOf ? `, as of ${p.asOf}` : ""}
+                        {p.digest ? `, sha256 ${p.digest.slice(0, 12)}` : ""}
                       </span>
                     ) : null}
                     {p.findings ? (

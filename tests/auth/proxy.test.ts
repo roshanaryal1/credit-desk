@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AUTH_COOKIE, signSession } from "@/lib/auth";
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 const SECRET = "s".repeat(48);
 const saved = { ...process.env };
@@ -81,5 +81,57 @@ describe("proxy redirects for server actions (#199)", () => {
     const res = await request(invoice, { persona: "ANALYST", action: true });
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.headers.get("x-action-redirect")).toBeNull();
+  });
+});
+
+describe("proxy matcher", () => {
+  const matches = (path: string) =>
+    config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
+
+  it("leaves robots.txt and static assets public so crawlers can read the policy", () => {
+    expect(matches("/robots.txt")).toBe(false);
+    expect(matches("/favicon.ico")).toBe(false);
+    expect(matches("/_next/static/chunk.js")).toBe(false);
+  });
+
+  it("still gates application pages", () => {
+    expect(matches("/")).toBe(true);
+    expect(matches("/queue")).toBe(true);
+    expect(matches("/login")).toBe(true);
+  });
+});
+
+describe("not-found handling (#228)", () => {
+  it("returns 404 for an unknown URL instead of redirecting to the persona home", async () => {
+    const res = await request("/does-not-exist", { persona: "ANALYST" });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("x-middleware-rewrite")).toContain(
+      "/_not-found-page",
+    );
+  });
+
+  it("still sends an unauthenticated visitor to sign-in for a known route", async () => {
+    const res = await request("/queue", {});
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toContain("/login?next=");
+  });
+
+  it("returns 404 before streaming for a record that does not exist", async () => {
+    for (const path of [
+      "/clients/nope",
+      "/credit-memos/nope",
+      "/batches/bat_missing",
+      "/trust/replay/dec_missing",
+      "/clients/%E0%A4%A",
+    ]) {
+      const res = await request(path, { persona: "ANALYST" });
+      expect(res.status, path).toBe(404);
+    }
+  });
+
+  it("lets unscoped pages through without a record lookup", async () => {
+    const res = await request("/queue", { persona: "ANALYST" });
+    expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 });

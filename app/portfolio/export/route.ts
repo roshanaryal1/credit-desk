@@ -1,7 +1,13 @@
+import {
+  isRouterRequest,
+  recordExport,
+  routerRequestResponse,
+} from "@/lib/audit/export";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
 import { renderPortfolioReviewPack } from "@/lib/portfolio/review-pack";
 import { syntheticPortfolioReviewPack } from "@/lib/queries/portfolio-review-pack";
+import { currentAnalyst } from "@/lib/session";
 
 function validDate(value: string): boolean {
   const date = Date.parse(value + "T00:00:00Z");
@@ -14,6 +20,7 @@ function validDate(value: string): boolean {
 }
 
 export async function GET(request: Request) {
+  if (isRouterRequest(request)) return routerRequestResponse();
   const url = new URL(request.url);
   const asOf = url.searchParams.get("asOf") ?? DEMO_TODAY;
   const selectedClientId = url.searchParams.get("client");
@@ -25,11 +32,20 @@ export async function GET(request: Request) {
     return new Response("Invalid synthetic portfolio scope", { status: 400 });
   }
 
+  const analyst = await currentAnalyst();
+  if (!analyst) return new Response("Sign in required", { status: 401 });
+
   try {
     const db = await getDb();
     const pack = await syntheticPortfolioReviewPack(db, asOf, selectedClientId);
     if (!pack) return new Response("Client not found", { status: 404 });
     const result = renderPortfolioReviewPack(pack);
+    await recordExport(
+      db,
+      analyst,
+      { kind: "portfolio", asOf, clientId: selectedClientId },
+      result.digest,
+    );
     const suffix = selectedClientId ? "-" + selectedClientId : "";
     return new Response(result.markdown, {
       headers: {

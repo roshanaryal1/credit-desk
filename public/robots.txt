@@ -1,0 +1,7 @@
+# robots.txt: open to search engines, AI search and answer engines, and AI
+# training (owner policy, 3 December 2026), so the project can be found and
+# described correctly. These rules are requests, not access control
+# (RFC 9309): protect private pages with authentication, and never list
+# secret paths here, because this file is public.
+User-agent: *
+Allow: /

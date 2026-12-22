@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq, gte, notExists, sql } from "drizzle-orm";
+import { and, count, eq, gte, lt, notExists, sql } from "drizzle-orm";
 import { after } from "next/server";
 
 import type { Db } from "@/lib/db/client";
@@ -31,7 +31,67 @@ export async function recordHit(db: Db, key: string): Promise<void> {
 }
 
 const QUARTER_HOUR = 15 * 60 * 1000;
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+// Rows older than the longest window can never affect a limit or a usage
+// warning, so they are deleted. takeAll refuses a window longer than this,
+// which keeps pruning from changing any admission decision.
+export const RATE_LIMIT_RETENTION_MS = DAY;
+// Opportunistic pruning after an admission runs at most once per hour.
+const PRUNE_INTERVAL_MS = HOUR;
+const PRUNE_MARKER_KEY = "rate-prune";
+
+/** Deletes rate-limit rows older than the retention window. */
+export async function pruneRateLimitEvents(
+  db: Db,
+  now: Date = new Date(),
+): Promise<number> {
+  const deleted = await db
+    .delete(t.rateLimitEvents)
+    .where(
+      lt(
+        t.rateLimitEvents.createdAt,
+        new Date(now.getTime() - RATE_LIMIT_RETENTION_MS),
+      ),
+    )
+    .returning({ key: t.rateLimitEvents.key });
+  return deleted.length;
+}
+
+/**
+ * Prunes unless another caller pruned within the last hour. The marker row
+ * lives in the same table and ages out with everything else.
+ */
+export async function pruneRateLimitEventsIfDue(
+  db: Db,
+  now: Date = new Date(),
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.execute<{ locked: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext(${PRUNE_MARKER_KEY}), 0) as locked`,
+    );
+    if (!rows[0]?.locked) return null;
+    const [recent] = await tx
+      .select({ key: t.rateLimitEvents.key })
+      .from(t.rateLimitEvents)
+      .where(
+        and(
+          eq(t.rateLimitEvents.key, PRUNE_MARKER_KEY),
+          gte(
+            t.rateLimitEvents.createdAt,
+            new Date(now.getTime() - PRUNE_INTERVAL_MS),
+          ),
+        ),
+      )
+      .limit(1);
+    if (recent) return null;
+    await tx
+      .insert(t.rateLimitEvents)
+      .values({ key: PRUNE_MARKER_KEY, createdAt: now });
+    return pruneRateLimitEvents(tx as unknown as Db, now);
+  });
+}
 const USAGE_THRESHOLDS = {
   login: { threshold: 200, windowMs: QUARTER_HOUR },
   "quick-demo": { threshold: 1500, windowMs: QUARTER_HOUR },
@@ -107,6 +167,13 @@ export async function takeAll(
   limits: { key: string; max: number; windowMs: number }[],
   operation?: keyof typeof USAGE_THRESHOLDS,
 ): Promise<boolean> {
+  for (const l of limits) {
+    if (l.windowMs > RATE_LIMIT_RETENTION_MS) {
+      throw new Error(
+        `rate limit window for ${l.key} exceeds the retention window`,
+      );
+    }
+  }
   const sorted = [...limits].sort((a, b) => (a.key < b.key ? -1 : 1));
   const allowed = await db.transaction(async (tx) => {
     for (const l of sorted) {
@@ -137,7 +204,12 @@ export async function takeAll(
     };
     try {
       after(() =>
-        warnOnAggregateUsage(db, operation, admittedAt).catch(reportFailure),
+        Promise.all([
+          warnOnAggregateUsage(db, operation, admittedAt).catch(reportFailure),
+          pruneRateLimitEventsIfDue(db).catch(() => {
+            console.warn(JSON.stringify({ event: "rate_limit_prune_failed" }));
+          }),
+        ]).then(() => undefined),
       );
     } catch {
       reportFailure();
