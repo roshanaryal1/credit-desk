@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
 import {
+  approveAccess,
+  bootstrapAdministrator,
+  listSelfAccessAlerts,
   provisionUser,
   setUserActive,
   updateAccess,
@@ -20,6 +23,7 @@ const ISSUER = "https://idp.bank.test";
 const REALM = { tenantId: TENANT, issuer: `${ISSUER}/` };
 let db: Db;
 const admin = { userId: "usr_admin00000", tenantId: TENANT };
+const reviewer = { userId: "usr_admin00001", tenantId: TENANT };
 const now = new Date("2026-10-27T00:00:00Z");
 
 beforeEach(async () => {
@@ -40,14 +44,27 @@ beforeEach(async () => {
       paymentTermsDays: 30,
     },
   ]);
-  await db.insert(t.users).values({
-    id: admin.userId,
-    tenantId: TENANT,
-    email: "admin@bank.test",
-    displayName: "Admin",
-  });
-  await db.insert(t.userRoles).values({ userId: admin.userId, role: "ADMIN" });
+  await db.insert(t.users).values([
+    {
+      id: admin.userId,
+      tenantId: TENANT,
+      email: "admin@bank.test",
+      displayName: "Admin",
+    },
+    {
+      id: reviewer.userId,
+      tenantId: TENANT,
+      email: "reviewer@bank.test",
+      displayName: "Reviewer",
+    },
+  ]);
+  await db.insert(t.userRoles).values([
+    { userId: admin.userId, role: "ADMIN" },
+    { userId: reviewer.userId, role: "ADMIN" },
+  ]);
 }, 30_000);
+
+afterEach(async () => db?.$client.close());
 
 const claims = (over: Partial<Parameters<typeof bindUser>[2]> = {}) => ({
   issuer: ISSUER,
@@ -65,7 +82,10 @@ async function analyst(clientIds = ["cli_a"]) {
     roles: ["ANALYST"],
     clientIds,
   });
-  if (!r.ok) throw new Error(r.message);
+  if (!r.ok || !r.pending) throw new Error("Expected pending analyst access");
+  expect(await approveAccess(db, reviewer, r.requestId)).toMatchObject({
+    ok: true,
+  });
   return r.userId;
 }
 
@@ -237,6 +257,174 @@ describe("realm binding", () => {
 });
 
 describe("administration guards and audit", () => {
+  it.each(["ANALYST", "CHECKER"] as const)(
+    "rejects combining ADMIN with %s during provisioning or access editing",
+    async (role) => {
+      expect(
+        await provisionUser(db, admin, {
+          email: "conflict@bank.test",
+          displayName: "Conflicting roles",
+          roles: ["ADMIN", role],
+          clientIds: [],
+        }),
+      ).toMatchObject({ ok: false });
+      expect(
+        await updateAccess(db, admin, admin.userId, {
+          roles: ["ADMIN", role],
+          clientIds: ["cli_a", "cli_b"],
+        }),
+      ).toMatchObject({ ok: false });
+    },
+  );
+
+  it("holds initial roles and client access for a second administrator", async () => {
+    const result = await provisionUser(db, admin, {
+      email: "pending-admin@bank.test",
+      displayName: "Pending administrator",
+      roles: ["ADMIN"],
+      clientIds: ["cli_a"],
+    });
+    expect(result).toMatchObject({ ok: true, pending: true });
+    if (!result.ok || !result.pending)
+      throw new Error("Expected pending access");
+    expect(
+      await db
+        .select()
+        .from(t.userRoles)
+        .where(eq(t.userRoles.userId, result.userId)),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(t.userClientGrants)
+        .where(eq(t.userClientGrants.userId, result.userId)),
+    ).toEqual([]);
+    expect(await approveAccess(db, admin, result.requestId)).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await approveAccess(
+        db,
+        { ...reviewer, tenantId: "other-tenant" },
+        result.requestId,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(await approveAccess(db, reviewer, result.requestId)).toMatchObject({
+      ok: true,
+    });
+    expect(await approveAccess(db, reviewer, result.requestId)).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await db
+        .select()
+        .from(t.userRoles)
+        .where(eq(t.userRoles.userId, result.userId)),
+    ).toEqual([{ userId: result.userId, role: "ADMIN" }]);
+    expect(
+      await db
+        .select()
+        .from(t.userClientGrants)
+        .where(eq(t.userClientGrants.userId, result.userId)),
+    ).toEqual([{ userId: result.userId, clientId: "cli_a" }]);
+  });
+
+  it("alerts on self-targeted access edits, including rejected edits", async () => {
+    await updateAccess(db, admin, admin.userId, { roles: [], clientIds: [] });
+    expect(
+      await db
+        .select()
+        .from(t.auditEvents)
+        .where(eq(t.auditEvents.action, "USER_SELF_ACCESS_CHANGE")),
+    ).toEqual([
+      expect.objectContaining({
+        actor: `user:${admin.userId}`,
+        entityId: admin.userId,
+      }),
+    ]);
+    await updateAccess(db, admin, admin.userId, {
+      roles: ["ADMIN"],
+      clientIds: ["cli_a"],
+    });
+    expect(await listSelfAccessAlerts(db, TENANT)).toHaveLength(2);
+    expect(await listSelfAccessAlerts(db, "other-tenant")).toEqual([]);
+  });
+
+  it("rejects approval by the beneficiary or a requester who has lost ADMIN", async () => {
+    const requested = await updateAccess(db, admin, reviewer.userId, {
+      roles: ["ADMIN", "AUDITOR"],
+      clientIds: [],
+    });
+    if (!requested.ok || !requested.pending)
+      throw new Error("Expected pending access");
+    expect(
+      await approveAccess(db, reviewer, requested.requestId),
+    ).toMatchObject({ ok: false });
+
+    const id = await analyst();
+    const change = await updateAccess(db, admin, id, {
+      roles: ["CHECKER"],
+      clientIds: [],
+    });
+    if (!change.ok || !change.pending)
+      throw new Error("Expected pending access");
+    await updateAccess(db, reviewer, admin.userId, {
+      roles: [],
+      clientIds: [],
+    });
+    expect(await approveAccess(db, reviewer, change.requestId)).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it("requires current administrator authority and rejects superseded requests", async () => {
+    const id = await analyst();
+    const first = await updateAccess(db, admin, id, {
+      roles: ["CHECKER"],
+      clientIds: [],
+    });
+    const latest = await updateAccess(db, admin, id, {
+      roles: ["AUDITOR"],
+      clientIds: [],
+    });
+    if (!first.ok || !first.pending || !latest.ok || !latest.pending)
+      throw new Error("Expected both edits to require approval");
+    expect(await approveAccess(db, reviewer, first.requestId)).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await approveAccess(
+        db,
+        { userId: id, tenantId: TENANT },
+        latest.requestId,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(await approveAccess(db, reviewer, latest.requestId)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await db.select().from(t.userRoles).where(eq(t.userRoles.userId, id)),
+    ).toEqual([{ userId: id, role: "AUDITOR" }]);
+  });
+
+  it("limits trusted bootstrap to the first two administrator accounts", async () => {
+    const tenantId = "new-tenant";
+    for (const email of ["ops-one@bank.test", "ops-two@bank.test"]) {
+      expect(
+        await bootstrapAdministrator(db, tenantId, {
+          email,
+          displayName: email,
+        }),
+      ).toMatchObject({ ok: true, pending: false });
+    }
+    expect(
+      await bootstrapAdministrator(db, tenantId, {
+        email: "ops-three@bank.test",
+        displayName: "Third operator",
+      }),
+    ).toMatchObject({ ok: false });
+  });
+
   it("rejects unknown clients and duplicate emails", async () => {
     expect(
       await provisionUser(db, admin, {
@@ -276,19 +464,32 @@ describe("administration guards and audit", () => {
   });
   it("records before and after for access changes", async () => {
     const id = await analyst(["cli_a"]);
-    await updateAccess(db, admin, id, {
+    const requested = await updateAccess(db, admin, id, {
       roles: ["CHECKER"],
       clientIds: ["cli_b"],
     });
-    const [event] = await db
+    if (!requested.ok || !requested.pending)
+      throw new Error("Expected pending access");
+    expect(
+      await db.select().from(t.userRoles).where(eq(t.userRoles.userId, id)),
+    ).toEqual([{ userId: id, role: "ANALYST" }]);
+    await approveAccess(db, reviewer, requested.requestId);
+    const events = await db
       .select()
       .from(t.auditEvents)
       .where(eq(t.auditEvents.action, "USER_ACCESS_CHANGED"));
+    const event = events.find(
+      (row) =>
+        (row.payload as { requestId?: string }).requestId ===
+        requested.requestId,
+    );
     expect(event!.payload).toEqual({
       before: { roles: ["ANALYST"], clientIds: ["cli_a"] },
       after: { roles: ["CHECKER"], clientIds: ["cli_b"] },
+      requestId: requested.requestId,
+      requestedBy: admin.userId,
     });
-    expect(event!.actor).toBe(`user:${admin.userId}`);
+    expect(event!.actor).toBe(`user:${reviewer.userId}`);
   });
 });
 

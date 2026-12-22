@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import type { UserRow } from "@/lib/identity/admin";
 
 import {
+  approveAccessAction,
   provisionUserAction,
   revokeSessionsAction,
   setActiveAction,
@@ -128,6 +129,19 @@ export function ProvisionForm({
         </button>
         <Status state={state} />
       </div>
+    </form>
+  );
+}
+
+export function ApproveAccessForm({ requestId }: { requestId: string }) {
+  const [state, action, pending] = useActionState(approveAccessAction, idle);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="requestId" value={requestId} />
+      <button type="submit" disabled={pending} className={secondary}>
+        Approve access
+      </button>
+      <Status state={state} />
     </form>
   );
 }
