@@ -31,7 +31,7 @@ export default function AboutPage() {
     <>
       <PageHeader
         title="About Credit Desk"
-        description="A prototype of how a lender could bring AI into credit decisions without giving it the decision."
+        description="AI-assisted credit checks for invoice finance, with every decision made by a person."
       />
 
       <Section title="The problem">
@@ -70,7 +70,7 @@ export default function AboutPage() {
         </ol>
       </Section>
 
-      <Section title="What is real and what is not">
+      <Section title="About this demo">
         <ul className="max-w-prose list-disc space-y-1 pl-5 text-sm">
           <li>
             All clients, debtors, invoices, ledgers and bank lines are
@@ -89,7 +89,7 @@ export default function AboutPage() {
         </ul>
       </Section>
 
-      <Section title="What production would need">
+      <Section title="Before using real customer data">
         <ul className="max-w-prose list-disc space-y-1 pl-5 text-sm">
           <li>Real authentication with roles and maker-checker approval.</li>
           <li>Xero and Akahu integrations under the relevant accreditation.</li>
@@ -109,10 +109,6 @@ export default function AboutPage() {
           </li>
         </ul>
       </Section>
-
-      <p className="text-muted-foreground text-sm">
-        Built as a prototype for discussion with Runway&apos;s team.
-      </p>
     </>
   );
 }

@@ -400,9 +400,8 @@ business-date service in `Pacific/Auckland` first (#213).
   text is rendered from validated claims; values come from the cited records.
 - Portfolio Watch: date stepper and a small incident timeline per client.
 - About page: the problem, the approach, the principle, an architecture
-  diagram, what is real versus synthetic, and what production would need. It
-  may carry one line saying the prototype was built for discussion with
-  Runway's team. Nowhere else names Runway; no Runway logo or colours.
+  diagram, what is real versus synthetic, and what is needed before real customer data.
+  No page names a prospective customer or uses its logo or colours.
 - Calm, professional design for a credit team. Light and dark themes, works on
   a phone, keyboard accessible.
 - No real company names or logos.
