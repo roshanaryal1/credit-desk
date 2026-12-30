@@ -27,7 +27,7 @@ export function IncidentActions({
         id={noteId}
         name="note"
         rows={2}
-        className="bg-background focus-visible:ring-ring rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+        className="field focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
         placeholder="What you checked or what happens next (required to resolve)"
       />
       <div className="flex gap-2">
@@ -36,7 +36,7 @@ export function IncidentActions({
             name="action"
             value="ACKNOWLEDGED"
             disabled={pending}
-            className="hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+            className="btn-secondary"
           >
             Acknowledge
           </button>
@@ -45,7 +45,7 @@ export function IncidentActions({
           name="action"
           value="RESOLVED"
           disabled={pending}
-          className="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+          className="btn-primary"
         >
           Resolve
         </button>

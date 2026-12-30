@@ -449,6 +449,36 @@ try {
     });
     const page = await context.newPage();
     observeBrowser(page, label);
+    await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+    await waitForRenderedContent(page);
+    if (new URL(page.url()).pathname !== "/welcome")
+      throw new Error("A first visit did not open the public page");
+    await page
+      .locator(".landing header")
+      .getByRole("link", { name: "Sign in", exact: true })
+      .waitFor();
+    await page.screenshot({
+      path: path.join(screenshots, `public-page-${label}.png`),
+      fullPage: true,
+      animations: "disabled",
+    });
+    results.push({
+      viewport: label,
+      route: "/welcome",
+      status: 200,
+      heading: (await page.locator("h1").first().textContent())?.trim(),
+      screenshot: `public-page-${label}.png`,
+    });
+    const reason = page.getByLabel("Reason saved with INV-40223");
+    await reason.fill("Changed after the decision");
+    await page.getByText("Checksums no longer match").waitFor();
+    await page.getByRole("button", { name: "Put it back" }).click();
+    await page.getByText("All three checksums match").waitFor();
+    behaviorChecks.push({
+      viewport: label,
+      check: "Public page opens first and its checksum example detects an edit",
+      result: "PASS",
+    });
     const signIn = await page.goto(`${origin}/login?next=%2F`, {
       waitUntil: "domcontentloaded",
       timeout: 30_000,
@@ -654,7 +684,7 @@ try {
   if (!title?.trim()) throw new Error("Client view missing a heading");
   const borrowerChecklist = clientPage.locator("section").filter({
     has: clientPage.getByRole("heading", {
-      name: "Outstanding fictional evidence",
+      name: "Outstanding evidence",
       exact: true,
     }),
   });
@@ -712,8 +742,8 @@ try {
   });
 
   // Exercise every public role at both breakpoints. Each row signs in twice
-  // (initial role, then a different role), totaling 20 quick logins, below
-  // the per-IP limit of 30 in a fresh disposable browser-test database.
+  // (initial role, then a different role), plus one from the public page:
+  // 21 quick logins, below the per-IP limit of 30 in a fresh disposable browser-test database.
   // This CI is seeded with fictional fixtures and explicitly enables public demo.
   if (process.env.PUBLIC_DEMO_ENABLED === "1") {
     const quickRoles = [
@@ -724,6 +754,27 @@ try {
       { name: "Auditor", home: "/audit" },
     ];
     let publicSignIns = 0;
+    const visitor = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    const visitorPage = await visitor.newPage();
+    observeBrowser(visitorPage, "public page demo");
+    await visitorPage.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+    await waitForRenderedContent(visitorPage);
+    await visitorPage
+      .getByRole("button", { name: "Open the live demo", exact: true })
+      .first()
+      .click();
+    publicSignIns++;
+    await visitorPage
+      .getByRole("complementary", { name: "Invoice INV-30196" })
+      .waitFor();
+    await visitor.close();
+    behaviorChecks.push({
+      viewport: "desktop",
+      check: "Public page opens the demo on an invoice it has not explained",
+      result: "PASS",
+    });
     for (const [label, width, height] of [
       ["desktop", 1440, 900],
       ["mobile", 390, 844],
@@ -921,7 +972,7 @@ try {
         await demoContext.close();
       }
     }
-    if (publicSignIns !== 20 || publicSignIns >= 30) {
+    if (publicSignIns !== 21 || publicSignIns >= 30) {
       throw new Error(
         "Unexpected quick-login budget in the disposable smoke test",
       );

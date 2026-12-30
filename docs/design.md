@@ -1,59 +1,89 @@
-# Credit Desk — Institutional Ledger design standard
+# Credit Desk design standard
 
-Status: **Working design proposal**, implemented initially on the v1 overview.  
-Issues: #110 and programme #99. This design does not imply the product is ready for real financial data.
+This is the current visual and interaction standard for the workspace and the
+public page. It does not imply the product is ready for real financial data.
+Source: tokens in `app/globals.css`, navigation in `lib/navigation.ts` and
+`components/nav.tsx`, public page in `app/welcome/` and `components/landing/`.
 
-## Positioning
+## Position
 
-An understated credit-operations workbench designed for analysts, risk managers and independent checkers. Visual confidence must come from **correct numbers, traceable evidence and clear decisions**, not gradients, glassmorphism, stock imagery, ornamental charts or AI-chat widgets.
+A credit desk is a place where people check records and make decisions they have
+to defend later. The interface earns trust through correct numbers, evidence one
+click away and plain words. Decoration that carries no information is left out.
 
-## Colour tokens
+## Colour
 
-| Role | Light value | Usage |
-| --- | --- | --- |
-| Canvas | `#f7f6f2` | Warm paper surface; separates application chrome from records |
-| Card | `#fffefa` | Readable neutral table/record panels |
-| Ink | `#1b2b29` | Primary text, strong contrast |
-| Forest | `#205343` | Primary action, active navigation, section eyebrow |
-| Border | `#dbddd5` | Delineation without heavy card shadows |
-| Muted | `#53625d` | Secondary explanation and source metadata |
-| Risk | Existing red/amber status tokens | Use **only** for meaningful exception states |
+| Role | Light | Dark | Use |
+| --- | --- | --- | --- |
+| Background | `#f5f5f7` | `#0c0c0e` | Page canvas |
+| Card | `#ffffff` | `#161618` | Records, tables and panels |
+| Foreground | `#1a1a1e` | `#f4f4f6` | Primary text |
+| Muted foreground | `#62626a` | `#a1a1aa` | Secondary text and metadata |
+| Border | `#e2e2e7` | `#2a2a2f` | Hairlines |
+| Primary | `#0060c7` | `#5aa7ff` | The one accent: main action, links, selection |
+| Severity high | `#c9281c` | `#dd4b45` | High severity marks only |
+| Severity medium | `#c98200` | `#c28d2a` | Medium severity marks only |
+| Clear | `#17693a` | `#7bd49b` | Passed, approved, matching |
 
-Dark mode retains dedicated ink-based tokens and must receive the same contrast/keyboard review. Do not use fake gold gradients or non-semantic colour badges.
+Severity and status colours always come with text. They are never used as
+decoration. New colours need a contrast check in both themes.
 
-## Hierarchy and composition
+## Type
 
-1. Global navigation has a quiet brand header and explicit **Work / Assurance** groups. Incomplete future modules must not appear as fake functioning navigation links.
-2. First screen is **position → action → monitoring → exposure → assurance**. Each financial value has an as-of/business context.
-3. Monetary figures use tabular numerals, NZD formatting and right-aligned table columns. Never present commitment headroom as drawable availability.
-4. Panels prefer fine borders and whitespace over shadows; section eyebrows are small uppercase, primary headings are strong but restrained.
-5. Risk severity must always include text; do not communicate decisions by colour alone.
-6. Every actionable item must link to real records and make sense when the dataset is empty or stale.
-7. When a source does not provide yesterday's position, **don't fabricate movement**. Explain what data is unavailable.
-8. AI is rendered as source-cited analyst assistance. Never show decorative confidence scores or claim verified automation accuracy from synthetic labels.
+Geist for everything, with tabular figures for money, dates and counts. Geist
+Mono is for checksums only. Hierarchy comes from size, weight and tracking.
+Labels are in sentence case. There are no small labels above headings.
 
-## Interaction and accessibility bar
+## Surfaces and motion
 
-- Tested at 390px mobile and 1440px desktop; dense finance tables must stay usable without hiding numeric meaning.
-- Keyboard navigation, visible focus and reduced motion. Aim for WCAG 2.2 AA contrast and semantic headings/landmarks.
-- Show explicit loading, error, empty, ineligible and stale states.
-- Links on metrics lead to supporting detail and reconciled inputs; fake call-to-action links fail review.
-- Header and footer keep the **synthetic prototype** disclosure in every environment.
-- High severity is for real deterministic flags in the synthetic dataset, not visual decoration.
+- Records sit on `surface` cards with a hairline border. Related figures share
+  one card divided by hairlines, not a row of separate cards.
+- The top bar and sidebar stay in place while records scroll.
+- Motion answers an action or shows what changed. Nothing animates just because
+  it entered the screen. Reduced-motion settings remove movement.
 
-## Scope and follow-ups
+## Workspace rules
 
-This workbench uses **existing** queries for exposure, facility headroom, pending batches, incidents and evaluated agent agreement. It does not implement #102 borrowing-base availability, #105 ownership, #103 client relationships or #104 ageing. Those require independently tested domain layers before additional headline KPIs can be safely added.
+1. Each screen starts with what needs a person, then supporting detail.
+2. Every financial value has a business date in view. The top bar shows it.
+3. Money is right aligned in tables, formatted at the edge from integer cents.
+4. Headroom is never presented as money available to draw.
+5. Every figure that can be opened links to the records behind it.
+6. If a source has no value, say so. Do not fill the gap or invent movement.
+7. The agent's output is shown with its citations. In shadow mode the server
+   withholds it until a decision is saved.
+8. Loading, empty, error, stale and read-only states each have their own words.
 
-The source-level design tokens are in `app/globals.css`, navigation in `components/nav.tsx`, and the workbench in `app/page.tsx`.
+## Public page rules
 
-### Visual acceptance checklist
+1. It tells one story, using one invoice from the demo book.
+2. Every figure is pinned to the generated book by `tests/landing/story.test.ts`.
+3. No invented customers, quotes, prices, results or contact details.
+4. It states that the companies and decisions are fictional.
+5. It shows the agent's answer for the story invoice, so the demo opens on a
+   different one. A decision there is still made without seeing the answer.
+6. Paper records are white with square corners in both themes. The product keeps
+   its rounded surfaces. This separates what the lender receives from what
+   Credit Desk adds.
+7. The pinned scene is decorative and hidden from assistive technology. The text
+   beside it states every figure. Narrow screens show the same records inline.
+8. Sign-in is a link in the header. Demo roles are at the end.
 
-- [ ] Desktop screenshot at 1440px and mobile at 390px on a real rendered app
-- [ ] Side-by-side comparison with prior dashboard
-- [ ] Accessibility review and keyboard-only user journey
-- [ ] Risk/synthetic provenance wording independently reviewed
-- [ ] Zero-data and high-risk demo cases manually checked
-- [ ] All linked counts and amount aggregates reconcile to existing queries
+The product image on the page comes from `scripts/capture-product-screens.mjs`.
+Run it again after changing the review screen.
 
-No screenshots are added until the actual UI is rendered and captured; do not supply imaginary imagery as evidence.
+## Accessibility
+
+- WCAG 2.2 AA contrast in both themes, visible focus, semantic landmarks.
+- Works from 320px to 1920px with no sideways page scroll. Wide tables scroll in
+  their own labelled, focusable region.
+- Everything works from the keyboard, including the command menu, the review
+  list and both date controls.
+
+## Before merging a visual change
+
+- [ ] Real screenshots at 390px and 1440px, light and dark
+- [ ] `scripts/review-ui-smoke.mjs` and `scripts/review-responsive-layouts.mjs`
+- [ ] Keyboard-only pass through the changed screens
+- [ ] Empty and high-risk cases checked
+- [ ] Linked counts and amounts agree with the queries behind them

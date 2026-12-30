@@ -245,6 +245,14 @@ try {
     )
       runtimeErrors.push(`Asset ${response.status()}: ${response.url()}`);
   });
+  for (const width of [320, 360, 390, 412, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of ["/welcome", "/login"]) {
+      await loaded(page, route);
+      await bounds(page, `${width}px signed out`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await loaded(page, "/login");
   await page.getByLabel("Your name").fill("Synthetic responsive reviewer");
   await page.getByLabel("Password").fill(process.env.DEMO_PASSWORD);

@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { Logo } from "@/components/logo";
+import { SignInPreview } from "@/components/sign-in-preview";
 import { gateConfig } from "@/lib/auth";
 import { authMode } from "@/lib/identity/config";
 import { safeNext } from "@/lib/request";
@@ -21,77 +24,48 @@ const SIGN_IN_ERRORS: Record<string, string> = {
   rate_limited: "Too many sign-in attempts. Please wait and try again.",
 };
 
-const areas = [
-  {
-    name: "Invoice Check",
-    detail:
-      "Deterministic checks flag each invoice in a funding batch, with the records behind every flag.",
-  },
-  {
-    name: "Portfolio Watch",
-    detail:
-      "Daily rules surface concentration, ageing and payment-behaviour incidents across the book.",
-  },
-  {
-    name: "Trust Panel",
-    detail:
-      "Analyst and AI agreement, and a replay of the record saved with every decision.",
-  },
-];
-
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div
-      data-login-page=""
-      className="grid min-h-[calc(100dvh-33px)] w-full bg-white lg:grid-cols-[minmax(0,1fr)_minmax(480px,1fr)]"
+      data-full-page=""
+      className="bg-card grid min-h-dvh w-full lg:grid-cols-[minmax(0,1.1fr)_minmax(480px,1fr)]"
     >
       <section
         aria-label="About Credit Desk"
-        className="flex flex-col bg-slate-950 px-6 py-8 text-slate-100 sm:px-10 lg:px-14 lg:py-12"
+        className="dark bg-background text-foreground flex flex-col px-6 py-7 sm:px-10 lg:px-14 lg:py-12"
       >
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-xs font-bold text-slate-950"
-          >
-            CD
+        <Link
+          href="/"
+          prefetch={false}
+          className="focus-visible:ring-ring flex w-fit items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Logo />
+          <span className="text-base font-semibold tracking-[-0.01em]">
+            Credit Desk
           </span>
-          <span className="text-base font-semibold">Credit Desk</span>
-        </div>
-        <div className="mt-10 max-w-lg lg:mt-auto">
-          <p className="text-sm text-slate-400">Invoice finance operations</p>
-          <h1 className="mt-3 text-2xl leading-snug font-semibold text-white sm:text-3xl">
-            Review funding batches with evidence you can verify.
+        </Link>
+        <div className="mt-10 max-w-xl lg:mt-auto">
+          <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
+            Credit decisions you can prove.
           </h1>
-          <p className="mt-4 text-sm leading-6 text-slate-300">
-            Deterministic checks flag invoice risk. An AI assistant explains
-            each flag and must cite the source records; a validator rejects
-            citations to records no tool returned and checks the amounts and
-            dates it can parse. A credit analyst makes every decision.
+          <p className="text-muted-foreground mt-4 max-w-lg text-base leading-7">
+            Rules flag the risk. AI explains it and cites the records. A credit
+            analyst makes every decision.
           </p>
-          <dl className="mt-8 hidden divide-y divide-slate-800 border-y border-slate-800 sm:block">
-            {areas.map((area) => (
-              <div key={area.name} className="py-4">
-                <dt className="text-sm font-medium text-white">{area.name}</dt>
-                <dd className="mt-1 text-sm leading-6 text-slate-400">
-                  {area.detail}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <SignInPreview />
         </div>
-        <p className="mt-8 max-w-lg text-xs leading-5 text-slate-500 lg:mt-auto">
-          Synthetic demonstration environment. All companies, invoices and
-          decisions are fictional; nothing is funded or transferred.
+        <p className="text-muted-foreground mt-8 max-w-lg text-xs leading-5 lg:mt-auto lg:pt-10">
+          Demonstration environment. Companies, invoices and decisions are
+          fictional.
         </p>
       </section>
       <section
         aria-label="Sign in to Credit Desk"
-        className="flex items-start justify-center px-6 py-10 text-slate-900 sm:px-10 lg:items-center lg:px-14"
+        className="flex items-start justify-center px-6 py-10 sm:px-10 lg:items-center lg:px-14"
       >
         <div className="w-full max-w-md">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Sign in to Credit Desk
+          <h2 className="text-2xl font-semibold tracking-[-0.025em]">
+            Sign in
           </h2>
           <Suspense>
             <Form searchParams={searchParams} />
@@ -111,7 +85,9 @@ async function Form({
   // Rendered per request (after searchParams), never in the static shell, so
   // the sign-in mode always reflects the running configuration.
   const intro = (text: string) => (
-    <p className="mt-2 mb-8 text-sm leading-6 text-slate-600">{text}</p>
+    <p className="text-muted-foreground mt-1.5 mb-7 text-sm leading-6">
+      {text}
+    </p>
   );
   if (authMode() === "oidc") {
     const next = safeNext(typeof sp.next === "string" ? sp.next : "/");
@@ -126,18 +102,18 @@ async function Form({
         {error ? (
           <p
             role="alert"
-            className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+            className="bg-status-high-bg text-status-high rounded-xl p-3 text-sm"
           >
             {error}
           </p>
         ) : null}
         <a
           href={`/auth/login?next=${encodeURIComponent(next)}`}
-          className="flex w-full items-center justify-center rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="btn-primary w-full py-2.5"
         >
           Sign in with your organisation
         </a>
-        <p className="text-sm text-slate-600">
+        <p className="text-muted-foreground text-sm">
           Access is limited to users an administrator has provisioned.
           Multi-factor authentication is required.
         </p>
@@ -146,9 +122,7 @@ async function Form({
   }
   return (
     <>
-      {intro(
-        "Choose a demo role to explore instantly, or sign in with a reviewer password.",
-      )}
+      {intro("Pick a role to look around, or use a reviewer password.")}
       <LoginForm
         next={typeof sp.next === "string" ? sp.next : "/"}
         quickEnabled={publicDemoEnabled() && gateConfig().configured}

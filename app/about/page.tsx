@@ -1,4 +1,5 @@
 import { PageHeader, Section } from "@/components/page";
+import { DEMO_DATE_NOTICE } from "@/lib/demo";
 
 export const metadata = { title: "About" };
 
@@ -54,7 +55,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="How a decision flows">
-        <ol className="bg-card flex flex-col gap-0 rounded-md border">
+        <ol className="surface flex flex-col gap-0">
           {LAYERS.map((l, i) => (
             <li
               key={l.name}
@@ -84,6 +85,7 @@ export default function AboutPage() {
             and validated.
           </li>
           <li>Thresholds are defaults, not calibrated on real losses.</li>
+          <li>{DEMO_DATE_NOTICE}</li>
         </ul>
       </Section>
 

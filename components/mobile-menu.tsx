@@ -16,7 +16,7 @@ const PANEL_ID = "workspace-menu";
 const noSubscription = () => () => {};
 
 /**
- * Below the md breakpoint the account card, navigation and theme control sit
+ * Below the md breakpoint the navigation, theme control and account card sit
  * behind a menu button so page content starts near the top of the screen.
  * From md up the panel is always shown and the button is hidden. It reads no
  * router state, so the shell stays prerenderable; following a link or
@@ -61,7 +61,7 @@ export function MobileMenu({
           aria-controls={PANEL_ID}
           data-hydrated={hydrated ? "" : undefined}
           onClick={() => setOpen((value) => !value)}
-          className="border-border hover:bg-accent focus-visible:ring-ring flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none md:hidden"
+          className="btn-secondary md:hidden"
         >
           {open ? (
             <X size={16} aria-hidden="true" />
@@ -81,7 +81,7 @@ export function MobileMenu({
         }}
         onSubmit={() => setOpen(false)}
         className={cn(
-          "mt-3 flex-col gap-4 pb-2 md:mt-0 md:flex md:flex-1 md:pb-0",
+          "mt-3 min-h-0 flex-col gap-4 overflow-y-auto p-0.5 pb-2 md:mt-5 md:flex md:flex-1 md:pb-0.5",
           open ? "flex" : "hidden",
         )}
       >

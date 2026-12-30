@@ -1,3 +1,5 @@
+import { watchLabel } from "@/lib/watch/config";
+import { words } from "@/lib/format";
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
 
 import { daysBetween } from "@/lib/dates";
@@ -152,7 +154,7 @@ export async function getClientActivity(
     businessDate: row.submittedDate,
     occurredAt: null,
     title: "Invoice batch submitted",
-    detail: "Synthetic submission record " + row.id,
+    detail: "Submission record " + row.id,
     sourceId: row.id,
     href: "/batches/" + encodeURIComponent(row.id),
   }));
@@ -162,8 +164,8 @@ export async function getClientActivity(
       kind: "FUNDING",
       businessDate: row.fundedDate,
       occurredAt: null,
-      title: "Historical synthetic funding",
-      detail: "Recorded synthetic advance; not a new disbursement",
+      title: "Invoice funded",
+      detail: "Historical advance, not a new disbursement",
       sourceId: row.id,
       href: "/clients/" + encodeURIComponent(clientId),
     });
@@ -174,7 +176,8 @@ export async function getClientActivity(
       businessDate: row.firstDetectedDate,
       occurredAt: null,
       title: "Risk exception detected",
-      detail: row.ruleId.replaceAll("_", " ") + " · " + row.severity,
+      detail:
+        watchLabel(row.ruleId) + " · " + words(row.severity) + " severity",
       sourceId: row.id,
       href:
         "/watch?incident=" +
@@ -192,7 +195,7 @@ export async function getClientActivity(
       occurredAt: row.decidedAt.toISOString(),
       title: "Invoice review decision",
       detail:
-        row.decision +
+        words(row.decision) +
         (row.simulated ? " · simulated cohort" : " · demo session"),
       sourceId: row.id,
       href: "/trust/replay/" + encodeURIComponent(row.id),
@@ -207,7 +210,7 @@ export async function getClientActivity(
       businessDate: date,
       occurredAt: row.occurredAt.toISOString(),
       title: "Incident status changed",
-      detail: row.status,
+      detail: words(row.status),
       sourceId: row.id,
       href:
         "/watch?incident=" +

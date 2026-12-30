@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { AUTH_COOKIE, signSession } from "@/lib/auth";
 import { config, proxy } from "@/proxy";
@@ -84,6 +84,55 @@ describe("proxy redirects for server actions (#199)", () => {
   });
 });
 
+describe("public page", () => {
+  const path = (res: Response) =>
+    new URL(res.headers.get("location")!, "http://localhost").pathname;
+
+  it("shows a first visit what the product is before asking for sign-in", async () => {
+    const res = await request("/", {});
+    expect(res.status).toBe(307);
+    expect(path(res)).toBe("/welcome");
+  });
+
+  it("serves the public page without a session", async () => {
+    const res = await request("/welcome", {});
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("opens only that page, not paths that start with its name", async () => {
+    const res = await request("/welcome-admin", {});
+    expect(path(res)).toBe("/login");
+  });
+
+  it("sends an expired session and a deep link to sign-in, not the public page", async () => {
+    expect(path(await request("/", { persona: "ANALYST", exp: 1 }))).toBe(
+      "/login",
+    );
+    expect(path(await request("/queue", {}))).toBe("/login");
+  });
+
+  it("does not answer a signed-out server action with the public page", async () => {
+    const res = await request("/", { action: true });
+    expect(res.headers.get("x-action-redirect")).toBe("/login?next=%2F;push");
+  });
+
+  it("leaves a signed-in visitor on the workbench", async () => {
+    const res = await request("/", { persona: "ANALYST" });
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("does not exist where verified identity is required", async () => {
+    vi.stubEnv("AUTH_MODE", "oidc");
+    try {
+      const res = await request("/welcome", {});
+      expect(res.status).toBe(404);
+      expect(res.headers.get("x-middleware-next")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("proxy matcher", () => {
   const matches = (path: string) =>
     config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
@@ -91,6 +140,7 @@ describe("proxy matcher", () => {
   it("leaves robots.txt and static assets public so crawlers can read the policy", () => {
     expect(matches("/robots.txt")).toBe(false);
     expect(matches("/favicon.ico")).toBe(false);
+    expect(matches("/icon.svg")).toBe(false);
     expect(matches("/_next/static/chunk.js")).toBe(false);
   });
 

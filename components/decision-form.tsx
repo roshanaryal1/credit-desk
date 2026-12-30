@@ -53,15 +53,15 @@ export function DecisionForm({
       <input type="hidden" name="idempotencyKey" value={key} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">Your decision</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="bg-muted grid grid-cols-3 gap-0.5 rounded-xl p-1">
           {OPTIONS.map((o) => (
             <label
               key={o.value}
               className={cn(
-                "has-[:focus-visible]:ring-ring cursor-pointer rounded-md border px-3 py-2 text-center text-sm has-[:focus-visible]:ring-2",
+                "has-[:focus-visible]:ring-ring cursor-pointer rounded-lg px-3 py-1.5 text-center text-sm font-medium transition-colors has-[:focus-visible]:ring-2",
                 choice === o.value
-                  ? "border-primary bg-accent font-medium"
-                  : "hover:bg-accent/60",
+                  ? "bg-card text-foreground dark:bg-input shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <input
@@ -99,7 +99,7 @@ export function DecisionForm({
           aria-describedby={
             state.fieldErrors?.reason ? `${reasonId}-error` : undefined
           }
-          className="bg-background focus-visible:ring-ring rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          className="field focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
           placeholder={
             needsReason
               ? isHighRiskOverride
@@ -117,7 +117,7 @@ export function DecisionForm({
       <button
         type="submit"
         disabled={pending || !choice}
-        className="bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+        className="btn-primary"
       >
         {pending ? "Saving..." : "Save decision"}
       </button>

@@ -1,57 +1,56 @@
 "use client";
 
+import {
+  Activity,
+  Building2,
+  ClipboardList,
+  DatabaseZap,
+  FileCheck2,
+  FileText,
+  Info,
+  Landmark,
+  LayoutGrid,
+  ScrollText,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import type { DemoPersona } from "@/lib/demo-personas";
+import { isActivePath, navGroups, type NavGroup } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { demoRouteAllowed, type DemoPersona } from "@/lib/demo-personas";
 
-const GROUPS = [
-  {
-    heading: "Work",
-    items: [
-      { href: "/", label: "Overview" },
-      { href: "/queue", label: "Review Queue" },
-      { href: "/batches", label: "Invoice Check" },
-      { href: "/watch", label: "Portfolio Watch" },
-      { href: "/clients", label: "Clients" },
-      { href: "/borrowing-base", label: "Borrowing base" },
-    ],
-  },
-  {
-    heading: "Assurance",
-    items: [
-      { href: "/trust", label: "Trust Panel" },
-      { href: "/credit-memos", label: "Credit memos" },
-      { href: "/audit", label: "Audit log" },
-      { href: "/operations/sources", label: "Ingestion health" },
-      { href: "/about", label: "About" },
-    ],
-  },
-] as const;
-
-export interface NavGroup {
-  heading: string;
-  items: { href: string; label: string }[];
-}
+const ICONS: Record<string, LucideIcon> = {
+  "/": LayoutGrid,
+  "/queue": ClipboardList,
+  "/batches": FileCheck2,
+  "/watch": Activity,
+  "/clients": Building2,
+  "/borrowing-base": Landmark,
+  "/trust": ShieldCheck,
+  "/credit-memos": FileText,
+  "/audit": ScrollText,
+  "/operations/sources": DatabaseZap,
+  "/about": Info,
+  "/admin/users": Users,
+  "/demo/client": Landmark,
+};
 
 export function Nav({
   persona,
   allowed,
-  extra = [],
+  extra,
 }: {
   persona: DemoPersona | null;
-  /** Verified-identity mode: the exact routes this user may open. */
   allowed?: string[];
-  /** Verified-identity mode: per-user links, such as granted clients. */
   extra?: NavGroup[];
 }) {
   return (
     <NavList
       pathname={usePathname()}
-      persona={persona}
-      allowed={allowed}
-      extra={extra}
+      groups={navGroups({ persona, allowed, extra })}
     />
   );
 }
@@ -61,91 +60,54 @@ export function Nav({
  * prerendered shell never shows (or prefetches) links a persona cannot open.
  */
 export function NavFallback() {
-  return <NavList pathname={null} persona={null} />;
+  return <NavList pathname={null} groups={navGroups({ persona: null })} />;
 }
 
 function NavList({
   pathname,
-  persona,
-  allowed,
-  extra = [],
+  groups,
 }: {
   pathname: string | null;
-  persona: DemoPersona | null;
-  allowed?: string[];
-  extra?: NavGroup[];
+  groups: NavGroup[];
 }) {
-  const active = (href: string) =>
-    pathname !== null &&
-    (href === "/" ? pathname === "/" : pathname.startsWith(href));
-
-  const groups = allowed
-    ? [
-        // Extra groups are already scoped on the server (granted clients).
-        ...extra,
-        ...[
-          ...GROUPS,
-          {
-            heading: "Administration",
-            items: [{ href: "/admin/users", label: "Users and access" }],
-          },
-        ]
-          .map((group) => ({
-            heading: group.heading,
-            items: group.items.filter((item) => allowed.includes(item.href)),
-          }))
-          .filter((group) => group.items.length > 0),
-      ]
-    : persona === null
-      ? [
-          {
-            heading: "Credit Desk",
-            items: [{ href: "/about", label: "About" }],
-          },
-        ]
-      : persona === "CLIENT"
-        ? [
-            {
-              heading: "Borrower demo",
-              items: [
-                { href: "/demo/client", label: "My fictional facility" },
-                { href: "/about", label: "About" },
-              ],
-            },
-          ]
-        : GROUPS.map((group) => ({
-            heading: group.heading,
-            items: group.items.filter((item) =>
-              demoRouteAllowed(persona, item.href),
-            ),
-          })).filter((group) => group.items.length > 0);
-
   return (
-    <nav aria-label="Main" className="flex flex-col gap-4 md:gap-6">
+    <nav aria-label="Main" className="flex flex-col gap-5">
       {groups.map((group) => (
         <div
           key={group.heading}
-          className="flex flex-col gap-1"
+          role="group"
+          className="flex flex-col gap-0.5"
           aria-label={group.heading}
         >
-          <p className="text-muted-foreground px-3 pb-1 text-[10px] font-semibold tracking-[0.16em] uppercase">
+          <p className="text-muted-foreground px-2.5 pb-1 text-xs font-medium">
             {group.heading}
           </p>
-          {group.items.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active(item.href) ? "page" : undefined}
-              className={cn(
-                "text-muted-foreground rounded-sm border-l-2 border-transparent px-3 py-2 text-sm break-words transition-colors",
-                "hover:bg-accent hover:text-foreground focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
-                active(item.href) &&
-                  "border-primary bg-accent/60 text-foreground font-semibold",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {group.items.map((item) => {
+            const active = isActivePath(pathname, item.href);
+            const Icon = ICONS[item.href] ?? Building2;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm break-words transition-colors",
+                  "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+                  active
+                    ? "bg-accent text-foreground font-medium"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon
+                  size={17}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className={cn("shrink-0", active && "text-primary")}
+                />
+                {item.label}
+              </Link>
+            );
+          })}
         </div>
       ))}
     </nav>

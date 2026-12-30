@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { PageHeader, Loading } from "@/components/page";
 import { draftMemoFromSyntheticClient } from "@/lib/credit/memo-demo";
 import { clientEvidenceRequirements } from "@/lib/credit/evidence-checklist";
@@ -37,23 +38,18 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="space-y-7">
       <div>
-        <Link
-          href="/credit-memos"
-          className="text-primary text-sm underline-offset-4 hover:underline"
-        >
-          ← Credit assessment drafts
-        </Link>
+        <BackLink href="/credit-memos">Credit assessment drafts</BackLink>
       </div>
       <div className="flex flex-wrap gap-2 print:hidden">
         <a
           href={`/credit-memos/${encodeURIComponent(id)}/export`}
           download
-          className="border-border bg-card hover:bg-accent/50 focus-visible:ring-ring inline-flex items-center rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:ring-2"
+          className="btn-secondary"
         >
-          Download evidence-bound draft (.md) →
+          Download evidence-bound draft (.md)
         </a>
         <p className="text-muted-foreground self-center text-xs">
-          Synthetic, unsigned, with mandatory missing-evidence checklist.
+          Unsigned, with mandatory missing-evidence checklist.
         </p>
       </div>
       <PageHeader
@@ -62,23 +58,23 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
       />
       <article
         aria-label={memo.title}
-        className="border-border bg-card mx-auto w-full max-w-4xl rounded-sm border px-5 py-7 shadow-sm sm:px-10 sm:py-9"
+        className="surface mx-auto w-full max-w-4xl px-5 py-7 sm:px-10 sm:py-9"
       >
         <header className="border-border border-b pb-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-primary text-[11px] font-semibold tracking-[0.16em] uppercase">
+              <p className="text-primary text-xs font-medium">
                 Credit Desk / Credit memorandum
               </p>
-              <h2 className="mt-4 text-2xl font-semibold tracking-tight">
+              <h2 className="mt-4 text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]">
                 {client.name}
               </h2>
               <p className="text-muted-foreground mt-2 text-xs">
                 Business date: {businessDate(memo.asOfDate)} · NZD
               </p>
             </div>
-            <div className="border-status-flagged bg-status-flagged-bg text-status-flagged rounded-sm border px-3 py-2 text-xs font-semibold">
-              DRAFT — NOT APPROVED
+            <div className="notice text-status-flagged px-3 py-2 text-xs font-semibold">
+              Draft, not approved
             </div>
           </div>
         </header>
@@ -86,7 +82,7 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
         <div className="divide-border divide-y">
           {memo.sections.map((section, index) => (
             <section className="py-6" key={section.title}>
-              <p className="text-primary mb-2 text-[10px] font-semibold tracking-widest uppercase">
+              <p className="text-primary mb-2 text-xs font-medium">
                 {String(index + 1).padStart(2, "0")} / Review
               </p>
               <h3 className="text-base font-semibold">{section.title}</h3>
@@ -108,7 +104,7 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
 
         <section
           aria-labelledby="missing-heading"
-          className="border-border bg-muted/40 rounded-sm border p-5"
+          className="border-border bg-muted/40 rounded-lg border p-5"
         >
           <h3 id="missing-heading" className="text-sm font-semibold">
             Required evidence before an analyst recommendation
@@ -122,7 +118,7 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
 
         <section aria-labelledby="checklist-heading" className="mt-7">
           <h3 id="checklist-heading" className="text-sm font-semibold">
-            Structured fictional case evidence
+            Structured case evidence
           </h3>
           <p className="text-muted-foreground mt-2 text-xs">
             Case-linked metadata only. No real documents or authenticated
@@ -130,7 +126,7 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             {checklist.map((item) => (
-              <li className="border-border rounded-sm border p-3" key={item.id}>
+              <li className="border-border rounded-lg border p-3" key={item.id}>
                 <strong>{item.label}</strong>
                 <span className="text-muted-foreground block text-xs">
                   {item.state} · {item.dueState} · due{" "}
@@ -164,7 +160,7 @@ async function MemoReview({ params }: { params: Promise<{ id: string }> }) {
             role="region"
             aria-labelledby="sources-heading"
             tabIndex={0}
-            className="border-border focus-visible:ring-ring mt-3 overflow-x-auto rounded-sm border focus-visible:ring-2 focus-visible:outline-none"
+            className="surface focus-visible:ring-ring mt-3 overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
           >
             <table className="w-full min-w-[420px] text-left text-xs">
               <caption className="sr-only">

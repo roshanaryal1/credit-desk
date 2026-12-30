@@ -63,3 +63,9 @@ export function percent(fraction: number | null, digits = 0): string {
 export function bpsToPercent(bps: number): string {
   return `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
 }
+
+/** A stored code such as IN_REVIEW as words: "In review". */
+export function words(code: string): string {
+  const text = code.replaceAll("_", " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

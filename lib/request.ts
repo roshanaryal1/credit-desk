@@ -26,7 +26,8 @@ export function safeNext(next: string | undefined | null): string {
   try {
     const base = "http://credit-desk.invalid";
     const url = new URL(next, base);
-    if (url.origin !== base) return "/";
+    // Dot segments can collapse to "//host", which a browser reads as a site.
+    if (url.origin !== base || url.pathname.startsWith("//")) return "/";
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return "/";

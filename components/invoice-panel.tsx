@@ -56,24 +56,23 @@ export async function InvoicePanel({
   return (
     <aside
       aria-label={`Invoice ${invoice.invoiceNumber}`}
-      className="bg-card flex flex-col gap-5 rounded-md border p-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto"
+      className="surface settle order-first flex flex-col gap-5 self-start p-5 xl:sticky xl:top-20 xl:order-none xl:max-h-[calc(100dvh-6.5rem)] xl:overflow-y-auto"
     >
       <header className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{invoice.invoiceNumber}</h2>
+          <h2 className="text-lg font-semibold tracking-[-0.015em]">
+            {invoice.invoiceNumber}
+          </h2>
           <StatusChip status={statusOf(findings.map((f) => f.severity))} />
         </div>
         <p className="text-muted-foreground text-sm">{debtor.name}</p>
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">Amount</dt>
-          <dd className="num text-right font-medium">
-            {money(invoice.amountCents)}
-          </dd>
-          <dt className="text-muted-foreground">Issued</dt>
-          <dd className="text-right">{businessDate(invoice.issueDate)}</dd>
-          <dt className="text-muted-foreground">Due</dt>
-          <dd className="text-right">{businessDate(invoice.dueDate)}</dd>
-        </dl>
+        <p className="num mt-3 text-[1.75rem] leading-9 font-semibold tracking-[-0.03em]">
+          {money(invoice.amountCents)}
+        </p>
+        <p className="text-muted-foreground text-sm">
+          Issued {businessDate(invoice.issueDate)}, due{" "}
+          {businessDate(invoice.dueDate)}
+        </p>
       </header>
 
       <section className="flex flex-col gap-2">
@@ -85,9 +84,12 @@ export async function InvoicePanel({
         ) : (
           <ul className="flex flex-col gap-2">
             {findings.map((f) => (
-              <li key={f.id} className="flex flex-col gap-1 text-sm">
+              <li
+                key={f.id}
+                className="bg-muted/60 flex flex-col gap-1.5 rounded-xl p-3 text-sm"
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <span>{checkLabel(f.checkId)}</span>
+                  <span className="font-medium">{checkLabel(f.checkId)}</span>
                   <SeverityChip severity={f.severity} />
                 </div>
                 <FindingDetails
@@ -102,7 +104,7 @@ export async function InvoicePanel({
 
       {findings.length > 0 ? (
         <section className="flex flex-col gap-2 border-t pt-4">
-          <h3 className="text-sm font-semibold">Agent explanation</h3>
+          <h3 className="text-sm font-semibold">AI explanation</h3>
           {data.withheld ? (
             <p className="bg-muted rounded-md px-3 py-2 text-sm">
               Shadow mode: decide first. The agent&apos;s explanation and
@@ -218,9 +220,8 @@ export async function InvoicePanel({
           </div>
         ) : null}
         {readOnly ? (
-          <p className="bg-muted text-muted-foreground rounded-sm p-3 text-sm">
-            Read-only demo perspective. Only a fictional credit analyst can
-            exercise synthetic decisions; this view cannot approve funding.
+          <p className="bg-muted text-muted-foreground rounded-lg p-3 text-sm">
+            View only. Decisions are recorded by a credit analyst.
           </p>
         ) : (
           <>
@@ -289,7 +290,7 @@ function FindingDetails({
     .filter((id) => evidence.has(id))
     .slice(0, 6);
   return (
-    <div className="text-muted-foreground flex flex-col gap-0.5 pl-2 text-xs">
+    <div className="text-muted-foreground flex flex-col gap-0.5 text-xs leading-5">
       {differences
         ? Object.entries(differences).map(([field, d]) => (
             <span key={field}>

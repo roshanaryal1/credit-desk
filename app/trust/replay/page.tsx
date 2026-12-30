@@ -36,7 +36,7 @@ async function ReplayList() {
     );
   }
   return (
-    <ul className="bg-card divide-y rounded-md border text-sm">
+    <ul className="surface divide-y text-sm">
       {records.map((r) => (
         <li
           key={r.decisionId}

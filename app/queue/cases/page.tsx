@@ -2,18 +2,20 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
+import { Segmented } from "@/components/segmented";
 import { getDb } from "@/lib/db/client";
 import { clientEvidenceRequirements } from "@/lib/credit/evidence-checklist";
 import { DEMO_TODAY } from "@/lib/demo";
-import { businessDate } from "@/lib/format";
+import { businessDate, words } from "@/lib/format";
 import {
   CASE_FILTERS,
   listDemoCases,
   type CaseViewFilter,
 } from "@/lib/queries/demo-cases";
 
-export const metadata = { title: "Synthetic case workboard" };
+export const metadata = { title: "Case workboard" };
 const FILTER_LABELS: Record<CaseViewFilter, string> = {
   all: "All cases",
   unassigned: "Unassigned",
@@ -25,9 +27,7 @@ export default function CaseWorkboard({
   searchParams,
 }: PageProps<"/queue/cases">) {
   return (
-    <Suspense
-      fallback={<Loading label="Loading fictional case assignments..." />}
-    >
+    <Suspense fallback={<Loading label="Loading case assignments..." />}>
       <CaseList searchParams={searchParams} />
     </Suspense>
   );
@@ -56,19 +56,12 @@ async function CaseList({
   ).flat();
   return (
     <>
-      <Link
-        href="/queue"
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        ← Invoice and incident triage
-      </Link>
+      <BackLink href="/queue">Review queue</BackLink>
       <PageHeader
-        title="Synthetic case workboard"
-        description={
-          "Persisted fictional case states · " + businessDate(DEMO_TODAY)
-        }
+        title="Case workboard"
+        description={"Case states as of " + businessDate(DEMO_TODAY)}
       />
-      <div className="border-border bg-card rounded-sm border p-5">
+      <div className="surface p-5">
         <p className="text-sm font-semibold">
           These are not operational assignments or approvals.
         </p>
@@ -80,23 +73,14 @@ async function CaseList({
           identity, MFA and permission checks are connected.
         </p>
       </div>
-      <nav aria-label="Case filters" className="flex flex-wrap gap-2">
-        {CASE_FILTERS.map((key) => (
-          <Link
-            key={key}
-            href={key === "all" ? "/queue/cases" : "/queue/cases?filter=" + key}
-            aria-current={filter === key ? "page" : undefined}
-            className={
-              "focus-visible:ring-ring rounded-sm border px-3 py-2 text-sm focus-visible:ring-2 " +
-              (filter === key
-                ? "border-primary bg-accent font-semibold"
-                : "border-border hover:bg-accent/60")
-            }
-          >
-            {FILTER_LABELS[key]}
-          </Link>
-        ))}
-      </nav>
+      <Segmented
+        label="Case filters"
+        items={CASE_FILTERS.map((key) => ({
+          href: key === "all" ? "/queue/cases" : "/queue/cases?filter=" + key,
+          label: FILTER_LABELS[key],
+          current: filter === key,
+        }))}
+      />
       <section aria-labelledby="cases-heading">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="cases-heading" className="text-base font-semibold">
@@ -106,7 +90,7 @@ async function CaseList({
             {rows.length} matching cases
           </span>
         </div>
-        <ul className="border-border bg-card divide-border divide-y rounded-sm border">
+        <ul className="surface divide-border divide-y">
           {rows.map((row) => (
             <li
               key={row.id}
@@ -115,10 +99,10 @@ async function CaseList({
               <div>
                 <p className="text-sm font-semibold">{row.clientName}</p>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  {row.subjectType} {row.subjectId} · {row.id}
+                  {words(row.subjectType)} {row.subjectId} · {row.id}
                 </p>
                 <p className="mt-2 text-xs">
-                  <strong>{row.state.replaceAll("_", " ")}</strong>
+                  <strong>{words(row.state)}</strong>
                   {" · "}
                   Priority {row.priority.toLowerCase()}
                   {" · "}
@@ -139,7 +123,7 @@ async function CaseList({
                       .map((item) => (
                         <li
                           key={item.id}
-                          className="border-border rounded-sm border p-2"
+                          className="border-border rounded-lg border p-2"
                         >
                           <span className="font-semibold">{item.label}</span>
                           <span className="text-muted-foreground block">
@@ -155,16 +139,16 @@ async function CaseList({
                   </ul>
                 </details>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  Fictional assignee: {row.ownerId ?? "unassigned"}
+                  Assignee: {row.ownerId ?? "unassigned"}
                   {" · "}
                   Due: {row.dueDate ? businessDate(row.dueDate) : "not set"}
                 </p>
               </div>
               <Link
                 href={"/clients/" + encodeURIComponent(row.clientId)}
-                className="text-primary focus-visible:ring-ring self-start rounded-sm border px-3 py-2 text-xs font-semibold focus-visible:ring-2"
+                className="btn-secondary self-start text-xs"
               >
-                Client evidence →
+                Client evidence
               </Link>
             </li>
           ))}

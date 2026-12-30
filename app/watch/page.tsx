@@ -1,10 +1,17 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Chip, SeverityChip, type Tone } from "@/components/chips";
+import { DateScrubber } from "@/components/date-scrubber";
 import { IncidentActions } from "@/components/incident-actions";
-import { Loading, PageHeader, Section } from "@/components/page";
+import { Loading, PageHeader, PanelLoading, Section } from "@/components/page";
 import { addDays, daysBetween } from "@/lib/dates";
 import { DEMO_TODAY, HISTORY_DAYS } from "@/lib/demo";
 import { canPerformDemoWrite } from "@/lib/demo-session";
@@ -20,7 +27,7 @@ import {
 export const metadata = { title: "Portfolio Watch" };
 
 const STATUS: Record<string, { tone: Tone; label: string }> = {
-  OPEN: { tone: "high", label: "Open" },
+  OPEN: { tone: "neutral", label: "Open" },
   REOPENED: { tone: "high", label: "Reopened" },
   ACKNOWLEDGED: { tone: "flagged", label: "Acknowledged" },
   RESOLVED: { tone: "neutral", label: "Resolved" },
@@ -31,16 +38,15 @@ export default function WatchPage({ searchParams }: PageProps<"/watch">) {
     <>
       <PageHeader
         title="Portfolio Watch"
-        description="The same discipline after funding: rules run daily across the funded book. Move the date to watch incidents appear."
-      />
-      <div>
+        description="Rules run daily across the funded book. Move the date to watch incidents appear."
+      >
         <Link
           href="/watch/trends"
-          className="border-border bg-card hover:bg-accent/50 focus-visible:ring-ring inline-flex items-center rounded-sm border px-4 py-2 text-sm font-semibold focus-visible:ring-2"
+          className="btn-secondary self-start sm:self-auto"
         >
-          View deterministic incident trends →
+          Incident trends
         </Link>
-      </div>
+      </PageHeader>
       <Suspense fallback={<Loading label="Loading the book..." />}>
         <Watch searchParams={searchParams} />
       </Suspense>
@@ -65,118 +71,170 @@ async function Watch({
     ...new Map(incidents.map((i) => [i.clientId, i.clientName])).entries(),
   ];
 
+  const at = (date: string) =>
+    `${(daysBetween(START, date) / HISTORY_DAYS) * 100}%`;
+
   return (
-    <>
-      <div className="bg-card flex flex-col gap-3 rounded-md border p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-muted-foreground text-sm">
-            As of{" "}
-            <span className="text-foreground text-lg font-semibold">
+    <div className="settle flex flex-col gap-10">
+      <section
+        aria-label="Timeline"
+        className="surface flex flex-col gap-6 p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="num text-2xl font-semibold tracking-[-0.025em]">
               {businessDate(asOf)}
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-sm">
+              Day {daysBetween(START, asOf)} of {HISTORY_DAYS}. {open.length}{" "}
+              open, {incidents.length - open.length} resolved.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <nav
+              aria-label="Move through the history"
+              className="flex items-center gap-1"
+            >
+              {[
+                { label: "Back a week", days: -7, Icon: ChevronsLeft },
+                { label: "Back a day", days: -1, Icon: ChevronLeft },
+                { label: "Forward a day", days: 1, Icon: ChevronRight },
+                { label: "Forward a week", days: 7, Icon: ChevronsRight },
+              ].map(({ label, days, Icon }) => (
+                <Link
+                  key={label}
+                  href={href(addDays(asOf, days), selected)}
+                  scroll={false}
+                  aria-label={label}
+                  title={label}
+                  className="btn-secondary size-9 p-0"
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </Link>
+              ))}
+              <Link
+                href={href(DEMO_TODAY, selected)}
+                scroll={false}
+                className="btn-secondary ml-1"
+              >
+                Latest
+              </Link>
+            </nav>
+            <form action="/watch" className="flex items-center gap-2 text-sm">
+              <label htmlFor="asOf" className="sr-only">
+                Go to date
+              </label>
+              <input
+                key={asOf}
+                id="asOf"
+                name="asOf"
+                type="date"
+                min={START}
+                max={DEMO_TODAY}
+                defaultValue={asOf}
+                className="field w-auto"
+              />
+              <button className="btn-secondary">Go</button>
+            </form>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="grid sm:grid-cols-[13rem_1fr] sm:items-center">
+            <span className="text-muted-foreground hidden text-sm sm:block">
+              Drag to change the date
             </span>
-            , day {daysBetween(START, asOf)} of {HISTORY_DAYS}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {open.length} open, {incidents.length - open.length} resolved
+            <DateScrubber
+              key={asOf}
+              start={START}
+              end={DEMO_TODAY}
+              asOf={asOf}
+              incident={selected}
+            />
+          </div>
+          <ul className="flex flex-col gap-2.5">
+            {clients.map(([clientId, name]) => (
+              <li
+                key={clientId}
+                className="grid gap-1 sm:grid-cols-[13rem_1fr] sm:items-center"
+              >
+                <span className="truncate pr-4 text-sm">{name}</span>
+                <div
+                  role="group"
+                  className="relative mx-2.5 h-7"
+                  aria-label={`Incidents for ${name}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-1/2 border-t"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="bg-primary/50 absolute inset-y-0 w-px"
+                    style={{ left: at(asOf) }}
+                  />
+                  {incidents
+                    .filter((i) => i.clientId === clientId)
+                    .map((i) => {
+                      const name = `${WATCH_LABELS[i.ruleId as WatchRuleId]}, ${i.severity.toLowerCase()} severity, ${businessDate(i.firstDetectedDate)}`;
+                      return (
+                        <Link
+                          key={i.id}
+                          href={href(asOf, i.id)}
+                          scroll={false}
+                          prefetch={false}
+                          title={name}
+                          aria-label={name}
+                          className={cn(
+                            "ring-card focus-visible:outline-ring absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 transition-transform before:absolute before:-inset-1.5 hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-2",
+                            i.severity === "HIGH"
+                              ? "bg-severity-high"
+                              : i.severity === "MEDIUM"
+                                ? "bg-severity-medium"
+                                : "bg-chart-5",
+                            i.id === selected && "scale-125",
+                          )}
+                          style={{ left: at(i.firstDetectedDate) }}
+                        />
+                      );
+                    })}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 text-xs sm:pl-[13rem]">
+            <span className="flex items-center gap-1.5 sm:ml-2.5">
+              <span
+                aria-hidden="true"
+                className="bg-severity-high size-2 rounded-full"
+              />
+              High severity
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="bg-severity-medium size-2 rounded-full"
+              />
+              Medium severity
+            </span>
+            <span>Placed on the day first detected</span>
           </p>
         </div>
-        <nav
-          aria-label="Move through the history"
-          className="flex flex-wrap gap-2 text-sm"
-        >
-          {[
-            { label: "Start", to: START },
-            { label: "Back a week", to: addDays(asOf, -7) },
-            { label: "Back a day", to: addDays(asOf, -1) },
-            { label: "Forward a day", to: addDays(asOf, 1) },
-            { label: "Forward a week", to: addDays(asOf, 7) },
-            { label: "Today", to: DEMO_TODAY },
-          ].map((s) => (
-            <Link
-              key={s.label}
-              href={href(s.to, selected)}
-              scroll={false}
-              className="hover:bg-accent focus-visible:ring-ring rounded-md border px-3 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {s.label}
-            </Link>
-          ))}
-        </nav>
-        <form action="/watch" className="flex items-center gap-2 text-sm">
-          <label htmlFor="asOf" className="text-muted-foreground">
-            Go to date
-          </label>
-          <input
-            id="asOf"
-            name="asOf"
-            type="date"
-            min={START}
-            max={DEMO_TODAY}
-            defaultValue={asOf}
-            className="bg-background rounded-md border px-2 py-1"
-          />
-          <button className="hover:bg-accent rounded-md border px-3 py-1">
-            Go
-          </button>
-        </form>
-      </div>
-
-      <Section
-        title="Timeline by client"
-        description="Each mark is an incident, placed on the day it was first detected."
-      >
-        <ul className="flex flex-col gap-3">
-          {clients.map(([clientId, name]) => (
-            <li
-              key={clientId}
-              className="grid gap-1 sm:grid-cols-[12rem_1fr] sm:items-center"
-            >
-              <span className="truncate text-sm">{name}</span>
-              <div
-                className="bg-muted relative h-5 rounded"
-                role="img"
-                aria-label={`Incidents for ${name}`}
-              >
-                {incidents
-                  .filter((i) => i.clientId === clientId)
-                  .map((i) => (
-                    <span
-                      key={i.id}
-                      title={`${WATCH_LABELS[i.ruleId as WatchRuleId]}, ${businessDate(i.firstDetectedDate)}`}
-                      className={cn(
-                        "absolute top-1 h-3 w-1.5 rounded-sm",
-                        i.severity === "HIGH"
-                          ? "bg-destructive"
-                          : i.severity === "MEDIUM"
-                            ? "bg-chart-3"
-                            : "bg-chart-5",
-                      )}
-                      style={{
-                        left: `${(daysBetween(START, i.firstDetectedDate) / HISTORY_DAYS) * 100}%`,
-                      }}
-                    />
-                  ))}
-                <span
-                  className="bg-foreground absolute top-0 h-5 w-px"
-                  style={{
-                    left: `${(daysBetween(START, asOf) / HISTORY_DAYS) * 100}%`,
-                  }}
-                  aria-hidden
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
         {clients.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No incidents yet at this date. Move forward to see the book change.
           </p>
         ) : null}
-      </Section>
+      </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div
+        className={cn(
+          "grid gap-6",
+          selected && "xl:grid-cols-[minmax(0,1fr)_400px]",
+        )}
+      >
         <Section title="Incidents" description="Newest first.">
-          <ul className="bg-card divide-y rounded-md border text-sm">
+          <ul className="surface divide-y overflow-hidden text-sm">
             {incidents.map((i) => (
               <li
                 key={i.id}
@@ -185,7 +243,7 @@ async function Watch({
                 <Link
                   href={href(asOf, i.id)}
                   scroll={false}
-                  className="hover:bg-accent/60 focus-visible:ring-ring grid gap-1 px-4 py-2.5 focus-visible:ring-2 focus-visible:outline-none sm:grid-cols-[1fr_auto]"
+                  className="hover:bg-muted/60 focus-visible:ring-ring grid gap-1 px-5 py-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:grid-cols-[1fr_auto]"
                 >
                   <span className="font-medium">
                     {WATCH_LABELS[i.ruleId as WatchRuleId]}
@@ -211,13 +269,13 @@ async function Watch({
         {selected ? (
           <Suspense
             key={selected}
-            fallback={<Loading label="Loading incident..." />}
+            fallback={<PanelLoading label="Loading incident..." />}
           >
             <IncidentPanel incidentId={selected} asOf={asOf} />
           </Suspense>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -250,7 +308,7 @@ async function IncidentPanel({
   const details = (latestDetection?.details ?? {}) as Record<string, unknown>;
   const status = events.at(-1)?.status ?? "OPEN";
   return (
-    <aside className="bg-card flex flex-col gap-4 rounded-md border p-4 xl:sticky xl:top-4">
+    <aside className="surface settle flex flex-col gap-5 self-start p-5 xl:sticky xl:top-20">
       <header>
         <h2 className="text-lg font-semibold">
           {WATCH_LABELS[incident.ruleId as WatchRuleId]}
@@ -351,8 +409,7 @@ async function IncidentPanel({
         <IncidentActions incidentId={incident.id} status={status} />
       ) : (
         <p className="text-muted-foreground text-xs">
-          Observation only: this demo perspective cannot acknowledge or resolve
-          incidents.
+          View only: this role cannot acknowledge or resolve incidents.
         </p>
       )}
     </aside>

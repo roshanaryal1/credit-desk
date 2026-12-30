@@ -7,7 +7,7 @@ import { readSyntheticSyncOperations } from "@/lib/data/sync-operations";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
 
-export const metadata = { title: "Synthetic source operations" };
+export const metadata = { title: "Ingestion health" };
 
 export default function SyntheticSourceOperations() {
   return (
@@ -24,10 +24,10 @@ async function Sources() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Synthetic ingestion operations"
+        title="Ingestion health"
         description="Read-only source job queue, checkpoint freshness and actionable exceptions"
       />
-      <section className="border-border bg-card rounded-sm border p-5">
+      <section className="surface p-5">
         <h2 className="font-semibold">Demonstration control plane only</h2>
         <p className="text-muted-foreground mt-2 text-sm">
           The dashboard inspects fictional checkpoints and jobs at a fixed
@@ -41,7 +41,7 @@ async function Sources() {
         </p>
       </section>
       <section aria-label="Sync health metrics">
-        <dl className="border-border bg-card grid rounded-sm border sm:grid-cols-3">
+        <dl className="surface grid sm:grid-cols-3">
           {[
             [
               "Configured source jobs and checkpoints",
@@ -66,15 +66,15 @@ async function Sources() {
         </h2>
         <div
           role="region"
-          aria-label="Synthetic ingestion source statuses"
+          aria-label="Ingestion source statuses"
           tabIndex={0}
-          className="border-border bg-card focus-visible:ring-ring overflow-x-auto rounded-sm border focus-visible:ring-2"
+          className="surface focus-visible:ring-ring overflow-x-auto focus-visible:ring-2"
         >
           <table className="w-full min-w-[820px] text-sm">
             <thead className="border-border text-muted-foreground border-b text-left">
               <tr>
                 <th className="p-3" scope="col">
-                  Fictional client and source
+                  Client and source
                 </th>
                 <th className="p-3" scope="col">
                   Job

@@ -383,9 +383,17 @@ business-date service in `Pacific/Auckland` first (#213).
 
 ## 10. UI
 
+- Public page (`/welcome`): what a signed-out visitor to `/` sees first. It
+  follows one invoice from the demo book from submission to decision, then shows
+  the batch checks, 90 days of Portfolio Watch and an editable checksum example.
+  Every figure on it is pinned to the generated book by a test. It makes no
+  claims about customers, prices or results, says the companies and decisions are
+  fictional, and opens the demo on an invoice whose agent answer it does not show.
 - Pages: Overview, Batches, Batch detail (with invoice panel), Portfolio Watch,
   Trust Panel (Agreement, Evaluation, Replay), Audit log, About.
-- Persistent banner: "Prototype for discussion. All data is synthetic."
+- No persistent banner. The fictional-data statement appears on the public page,
+  the sign-in page and the About page. Each workspace page shows its business
+  date.
 - Status and severity chips use text and colour, never colour alone. Tabular
   numbers for money.
 - Evidence appears inline next to each claim, linked by cited id. Explanation
@@ -405,6 +413,10 @@ business-date service in `Pacific/Auckland` first (#213).
   `DEMO_PASSWORD` checked with a constant-time compare; on success, a signed,
   expiring session cookie (HMAC with `SESSION_SECRET`, httpOnly, Secure,
   SameSite=Lax, 12-hour expiry). Login attempts throttled per IP (X20).
+- `/welcome` and `/login` are the only pages served without a session. The public
+  page reads no database. A signed-out request for exactly `/` goes to it; any
+  other page, an expired session and server actions go to `/login`. Verified
+  identity deployments do not serve it.
 - Mutating routes check the session server-side and the `Origin` header.
 - Analysts enter a display name at login. Audit records store the session id
   and the self-declared name, and the UI says attribution is not
@@ -509,11 +521,11 @@ Product interfaces:
   exceptions, mitigants, conditions and *draft* recommendation with citations;
   edits and approval remain human-authored and auditable.
 
-Visual rules: restrained institutional typography, exact NZD and business-date
-labels, fine dividers, purposeful status colours, responsive finance tables,
+Visual rules: one typeface, neutral surfaces with a single accent colour, exact
+NZD and business-date labels, fine dividers, purposeful status colours, responsive finance tables,
 strong keyboard/focus handling, clear source freshness, and explicit
 empty/error/stale cases. No fake risk scores, decorative AI widgets or
-unsupported automation claims. See design proposal in #117.
+unsupported automation claims. `docs/design.md` holds the current standard.
 
 ### 14.2 Source ingestion and replay (#100; external connectors #106)
 

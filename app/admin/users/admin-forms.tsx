@@ -95,10 +95,7 @@ export function ProvisionForm({
 }) {
   const [state, action, pending] = useActionState(provisionUserAction, idle);
   return (
-    <form
-      action={action}
-      className="bg-card flex flex-col gap-3 rounded-md border p-4"
-    >
+    <form action={action} className="surface flex flex-col gap-3 p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Work email

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { DEMO_TODAY } from "@/lib/demo";
 import { businessDate } from "@/lib/format";
@@ -16,9 +17,7 @@ export default function ClientActivityPage({
   searchParams,
 }: PageProps<"/clients/[id]/activity">) {
   return (
-    <Suspense
-      fallback={<Loading label="Loading synthetic client history..." />}
-    >
+    <Suspense fallback={<Loading label="Loading client history..." />}>
       <Activity params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -51,19 +50,12 @@ async function Activity({
 
   return (
     <>
-      <Link
-        href={base}
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        ← Relationship dossier
-      </Link>
+      <BackLink href={base}>Client</BackLink>
       <PageHeader
         title="Client activity"
-        description={
-          "Synthetic provenance timeline · as of " + businessDate(asOf)
-        }
+        description={"Activity timeline · as of " + businessDate(asOf)}
       />
-      <div className="border-border bg-card rounded-sm border p-5">
+      <div className="surface p-5">
         <h2 className="text-sm font-semibold">Event history and limitations</h2>
         <p className="text-muted-foreground mt-2 text-sm">
           Shows submissions, historical synthetic funding, incidents, decisions,
@@ -89,12 +81,10 @@ async function Activity({
               type="date"
               max={DEMO_TODAY}
               defaultValue={asOf}
-              className="bg-background mt-1 rounded-sm border px-3 py-2 text-sm"
+              className="bg-background mt-1 rounded-lg border px-3 py-2 text-sm"
             />
           </div>
-          <button className="bg-primary text-primary-foreground rounded-sm px-4 py-2 text-sm">
-            View date
-          </button>
+          <button className="btn-primary">View date</button>
         </form>
       </div>
       <section aria-labelledby="activity-heading">
@@ -105,7 +95,7 @@ async function Activity({
           {result.total} matching entries · Page {result.page} of{" "}
           {Math.max(1, result.totalPages)}
         </p>
-        <ol className="border-border bg-card divide-border divide-y rounded-sm border">
+        <ol className="surface divide-border divide-y">
           {result.items.map((item) => (
             <li key={item.id}>
               <Link
@@ -139,19 +129,13 @@ async function Activity({
           className="mt-4 flex flex-wrap gap-3 text-sm"
         >
           {result.page > 1 && (
-            <Link
-              className="text-primary rounded-sm border px-4 py-2"
-              href={href(result.page - 1)}
-            >
-              ← Previous
+            <Link className="btn-secondary" href={href(result.page - 1)}>
+              Previous
             </Link>
           )}
           {result.page < result.totalPages && (
-            <Link
-              className="text-primary rounded-sm border px-4 py-2"
-              href={href(result.page + 1)}
-            >
-              Next →
+            <Link className="btn-secondary" href={href(result.page + 1)}>
+              Next
             </Link>
           )}
         </nav>

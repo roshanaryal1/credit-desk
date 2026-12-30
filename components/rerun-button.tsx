@@ -17,7 +17,7 @@ export function RerunButton({ invoiceId }: { invoiceId: string }) {
             setMessage((await rerunAgentAction(invoiceId)).message),
           )
         }
-        className="hover:bg-accent focus-visible:ring-ring self-start rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+        className="btn-secondary self-start"
       >
         {pending ? "Running the agent..." : "Re-run agent"}
       </button>

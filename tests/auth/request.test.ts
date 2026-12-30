@@ -14,6 +14,10 @@ describe("safeNext", () => {
     "/\t/evil.example",
     "/%09/evil.example".replace("%09", "\t"),
     "https://evil.example",
+    // Dot segments collapse, leaving a path that starts with two slashes.
+    "/.//evil.example",
+    "/x/..//evil.example",
+    "/%2e//evil.example",
     "evil",
     "",
     null,

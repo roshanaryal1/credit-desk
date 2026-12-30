@@ -15,9 +15,11 @@
   --color-status-info-bg: var(--status-info-bg);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-public-sans);
-  --font-mono: ui-monospace, monospace;
-  --font-heading: var(--font-public-sans);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), system-ui, sans-serif;
+  --color-severity-high: var(--severity-high);
+  --color-severity-medium: var(--severity-medium);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -57,39 +59,43 @@
 }
 
 :root {
-  /* Institutional Ledger design tokens: see docs/design.md. */
-  --background: #f7f6f2;
-  --foreground: #1b2b29;
-  --card: #fffefa;
-  --card-foreground: #1c2933;
-  --popover: #fffefa;
-  --popover-foreground: #1c2933;
-  --primary: #205343;
-  --primary-foreground: #fffefa;
-  --secondary: #eeeee8;
-  --secondary-foreground: #1c2933;
-  --muted: #eeeee8;
-  --muted-foreground: #53625d;
-  --accent: #e9f0ea;
-  --accent-foreground: #1c2933;
-  --destructive: #9a2b2b;
-  --border: #dbddd5;
-  --input: #c9cec4;
-  --ring: #205343;
-  --chart-1: #205343;
-  --chart-2: #5f8f7c;
-  --chart-3: #a86a12;
-  --chart-4: #9a2b2b;
-  --chart-5: #56656e;
-  --radius: 0.375rem;
-  --status-clear: #205343;
-  --status-clear-bg: #e1eee7;
-  --status-flagged: #8a5409;
-  --status-flagged-bg: #f6ead2;
-  --status-high: #9a2b2b;
-  --status-high-bg: #f5e1df;
-  --status-info: #2f4f6b;
-  --status-info-bg: #e2eaf1;
+  /* Clear Desk design tokens: see docs/design.md. */
+  --background: #f5f5f7;
+  --foreground: #1a1a1e;
+  --card: #ffffff;
+  --card-foreground: #1a1a1e;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1e;
+  --primary: #0060c7;
+  --primary-foreground: #ffffff;
+  --secondary: #ededf0;
+  --secondary-foreground: #1a1a1e;
+  --muted: #ededf0;
+  --muted-foreground: #62626a;
+  --accent: #e9f1fb;
+  --accent-foreground: #1a1a1e;
+  --destructive: #b3231a;
+  --border: #e2e2e7;
+  --input: #c9c9d1;
+  --ring: #0060c7;
+  --chart-1: #0060c7;
+  --chart-2: #6aa5e3;
+  --chart-3: #c98200;
+  --chart-4: #c9281c;
+  --chart-5: #7b7b85;
+  --severity-high: #c9281c;
+  --severity-medium: #c98200;
+  --radius: 0.75rem;
+  --status-clear: #17693a;
+  --status-clear-bg: #e4f4ea;
+  --status-flagged: #864f00;
+  --status-flagged-bg: #fcf0da;
+  --status-high: #b3231a;
+  --status-high-bg: #fdeae8;
+  --status-info: #0b539f;
+  --status-info-bg: #e6f0fb;
+  --chrome: rgb(245 245 247 / 78%);
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 16px rgb(0 0 0 / 3%);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -101,37 +107,41 @@
 }
 
 .dark {
-  --background: #131a20;
-  --foreground: #e4ebe7;
-  --card: #18212a;
-  --card-foreground: #e4ebe7;
-  --popover: #18212a;
-  --popover-foreground: #e4ebe7;
-  --primary: #7fb8a0;
-  --primary-foreground: #131a20;
-  --secondary: #222d36;
-  --secondary-foreground: #e4ebe7;
-  --muted: #1e2830;
-  --muted-foreground: #9aa9a2;
-  --accent: #23323a;
-  --accent-foreground: #e4ebe7;
-  --destructive: #e38b84;
-  --border: #2b3741;
-  --input: #34424d;
-  --ring: #7fb8a0;
-  --chart-1: #7fb8a0;
-  --chart-2: #4f8a74;
-  --chart-3: #e0a64a;
-  --chart-4: #e38b84;
-  --chart-5: #9aa9a2;
-  --status-clear: #8fcbb0;
-  --status-clear-bg: #1d3029;
-  --status-flagged: #eab765;
-  --status-flagged-bg: #33281a;
-  --status-high: #f0a19a;
-  --status-high-bg: #3a2222;
-  --status-info: #9fc0dc;
-  --status-info-bg: #1f2b37;
+  --background: #0c0c0e;
+  --foreground: #f4f4f6;
+  --card: #161618;
+  --card-foreground: #f4f4f6;
+  --popover: #1c1c1f;
+  --popover-foreground: #f4f4f6;
+  --primary: #5aa7ff;
+  --primary-foreground: #04172d;
+  --secondary: #242428;
+  --secondary-foreground: #f4f4f6;
+  --muted: #242428;
+  --muted-foreground: #a1a1aa;
+  --accent: #1b2735;
+  --accent-foreground: #f4f4f6;
+  --destructive: #ff9d94;
+  --border: #2a2a2f;
+  --input: #45454d;
+  --ring: #5aa7ff;
+  --chart-1: #5aa7ff;
+  --chart-2: #2f6cad;
+  --chart-3: #c28d2a;
+  --chart-4: #dd4b45;
+  --chart-5: #8a8a94;
+  --severity-high: #dd4b45;
+  --severity-medium: #c28d2a;
+  --status-clear: #7bd49b;
+  --status-clear-bg: #14301f;
+  --status-flagged: #f0bd6a;
+  --status-flagged-bg: #33260f;
+  --status-high: #ff9d94;
+  --status-high-bg: #3b1a18;
+  --status-info: #90c2fb;
+  --status-info-bg: #15283d;
+  --chrome: rgb(12 12 14 / 76%);
+  --surface-shadow: none;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -154,14 +164,190 @@
   }
 }
 
-/* Accounting conventions used as UI: totals sit on a double rule. */
-.total-rule {
-  border-bottom: 3px double currentColor;
-  padding-bottom: 0.125rem;
+/* Shared surfaces and controls. Pages compose these instead of repeating
+   border, radius and background classes. */
+@utility surface {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--surface-shadow);
+}
+
+@utility notice {
+  background-color: var(--status-flagged-bg);
+  border: 1px solid color-mix(in oklab, var(--status-flagged) 22%, transparent);
+  border-radius: 1rem;
+}
+
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--primary-foreground);
+  background-color: var(--primary);
+  transition:
+    background-color 150ms ease-out,
+    transform 100ms ease-out;
+  &:hover {
+    background-color: color-mix(in oklab, var(--primary) 88%, black);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+@utility btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  padding: 0.4375rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--foreground);
+  background-color: var(--card);
+  transition:
+    background-color 150ms ease-out,
+    transform 100ms ease-out;
+  &:hover {
+    background-color: var(--muted);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+@utility field {
+  width: 100%;
+  border: 1px solid var(--input);
+  border-radius: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  background-color: var(--card);
+}
+
+/* Translucent chrome is reserved for the top bar, never for data. */
+@utility chrome {
+  background-color: var(--chrome);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+@layer components {
+  #main thead th {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  #main tbody tr {
+    transition: background-color 120ms ease-out;
+  }
+  summary {
+    cursor: pointer;
+  }
+}
+
+/* Metric strips: hairlines come from the gap, so any column count works. */
+dl.surface.grid {
+  gap: 1px;
+  overflow: hidden;
+  background-color: var(--border);
+}
+dl.surface.grid > div {
+  border: 0;
+  background-color: var(--card);
 }
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Streamed content settles in once; it never moves again. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.settle {
+  animation: settle 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes shimmer {
+  50% {
+    opacity: 0.5;
+  }
+}
+.skeleton {
+  border-radius: 0.5rem;
+  background-color: var(--muted);
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+/* Date scrubber: a native range input, so touch and keyboard work as usual. */
+.scrubber {
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: grab;
+}
+.scrubber:active {
+  cursor: grabbing;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) var(--progress),
+    var(--muted) var(--progress)
+  );
+}
+.scrubber::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) var(--progress),
+    var(--muted) var(--progress)
+  );
+}
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: -0.5rem;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 22%);
+}
+.scrubber::-moz-range-thumb {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 22%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -169,27 +355,118 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Login uses the full viewport without client router state in the root layout.
-   Next Activity retains inactive pages with display:none, so their login marker
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .chrome {
+    background-color: var(--background);
+    backdrop-filter: none;
+  }
+}
+
+/* The public page and sign-in use the full viewport without client router state
+   in the root layout. Next Activity retains inactive pages with display:none,
+   so their marker
    must not hide the active workspace and its account controls. */
-.credit-desk-frame:has([data-login-page]:not([style*="display: none"])) {
+.credit-desk-frame:has([data-full-page]:not([style*="display: none"])) {
   display: block;
 }
-.credit-desk-frame:has([data-login-page]:not([style*="display: none"]))
-  > aside {
+.credit-desk-frame:has([data-full-page]:not([style*="display: none"]))
+  :is(.credit-desk-sidebar, .credit-desk-topbar) {
   display: none;
 }
-.credit-desk-frame:has([data-login-page]:not([style*="display: none"]))
-  > .credit-desk-content {
+.credit-desk-frame:has([data-full-page]:not([style*="display: none"]))
+  .credit-desk-content {
   padding: 0;
 }
-.credit-desk-frame:has([data-login-page]:not([style*="display: none"]))
-  > .credit-desk-content
-  > .credit-desk-content-inner {
+.credit-desk-frame:has([data-full-page]:not([style*="display: none"]))
+  .credit-desk-content-inner {
   max-width: none;
   gap: 0;
+}
+
+/* Public page. Paper records keep their own colours in both themes and have
+   square corners; product interface keeps the rounded surfaces above. */
+.landing {
+  --paper: #ffffff;
+  --paper-ink: #1a1a1e;
+  --paper-muted: #62626a;
+  --paper-rule: #d9d9df;
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The header passes over a dark section, so it needs more cover than in the app. */
+.landing .chrome {
+  background-color: color-mix(in oklab, var(--background) 94%, transparent);
+}
+.landing :is(section, li)[id] {
+  scroll-margin-top: 3.5rem;
+}
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+.paper {
+  color: var(--paper-ink);
+  background-color: var(--paper);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 6%),
+    0 2px 4px rgb(0 0 0 / 5%),
+    0 24px 48px -12px rgb(0 0 0 / 18%);
+}
+.paper-muted {
+  color: var(--paper-muted);
+}
+/* The double rule under a final total, as on a ledger page. */
+.paper-total {
+  border-bottom: 3px double var(--paper-ink);
+}
+.marker {
+  background-image: linear-gradient(#ffdf7e, #ffdf7e);
+  background-repeat: no-repeat;
+  background-position: 0 60%;
+  background-size: 0% 78%;
+  transition: background-size 500ms var(--settle);
+}
+.marker[data-on="true"] {
+  background-size: 100% 78%;
+}
+/* The pinned scene is drawn at one size and scaled to the column. */
+.story-stage {
+  width: 620px;
+  height: 640px;
+  zoom: 0.76;
+}
+@media (min-width: 1280px) and (min-height: 720px) {
+  .story-stage {
+    zoom: 1;
+  }
+}
+.story-stage > * {
+  position: absolute;
+  transition-property: translate, rotate, scale, opacity;
+  transition-duration: 700ms;
+  transition-timing-function: var(--settle);
+}
+.tape-row {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 600ms var(--settle),
+    opacity 400ms ease-out;
+}
+.tape-row[data-on="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.tape-row > div {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) {
+    scroll-behavior: auto;
+  }
 }

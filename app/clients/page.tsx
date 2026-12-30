@@ -12,8 +12,8 @@ export default function ClientsPage() {
   return (
     <>
       <PageHeader
-        title="Client relationships"
-        description="Synthetic lending relationships. Open a client dossier to trace funding exposure and source records."
+        title="Clients"
+        description="Open a client to trace exposure, ageing and source records."
       />
       <Suspense fallback={<Loading label="Loading clients..." />}>
         <ClientDirectory />
@@ -26,39 +26,36 @@ async function ClientDirectory() {
   await connection();
   const clients = await listClients();
   return (
-    <section
-      aria-label="Client directory"
-      className="border-border bg-card overflow-x-auto rounded-sm border"
-    >
+    <section aria-label="Client directory" className="surface overflow-x-auto">
       {clients.length === 0 ? (
         <p className="text-muted-foreground p-8 text-sm">No client records.</p>
       ) : (
         <table className="w-full min-w-[640px] text-sm">
           <caption className="sr-only">
-            Synthetic client relationships and facility exposure
+            Client relationships and facility exposure
           </caption>
           <thead className="text-muted-foreground border-b text-left text-xs">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-5 py-4 font-medium">
                 Client
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-5 py-4 text-right font-medium">
                 Facility
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-5 py-4 text-right font-medium">
                 Funds in use
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-5 py-4 text-right font-medium">
                 Advance rate
               </th>
             </tr>
           </thead>
           <tbody className="divide-border divide-y">
             {clients.map((c) => (
-              <tr key={c.id} className="hover:bg-accent/50">
-                <td className="px-4 py-3">
+              <tr key={c.id} className="hover:bg-muted/60 relative">
+                <td className="px-5 py-4">
                   <Link
-                    className="text-primary font-semibold underline-offset-4 hover:underline focus-visible:ring-2"
+                    className="focus-visible:after:ring-ring font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
                     href={`/clients/${encodeURIComponent(c.id)}`}
                   >
                     {c.name}
@@ -67,13 +64,13 @@ async function ClientDirectory() {
                     {c.industry}
                   </p>
                 </td>
-                <td className="num px-4 py-3 text-right">
+                <td className="num px-5 py-4 text-right">
                   {money(c.facilityLimitCents)}
                 </td>
-                <td className="num px-4 py-3 text-right">
+                <td className="num px-5 py-4 text-right">
                   {money(c.fundsInUseCents)}
                 </td>
-                <td className="num px-4 py-3 text-right">
+                <td className="num px-5 py-4 text-right">
                   {bpsToPercent(c.advanceRateBps)}
                 </td>
               </tr>

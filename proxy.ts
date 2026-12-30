@@ -26,10 +26,14 @@ import { isKnownAppPath } from "@/lib/app-routes";
 import { SESSION_COOKIE } from "@/lib/identity/tokens";
 import { eq } from "drizzle-orm";
 
-// Shared-password gate (SPEC 11). Every route except the login page, the cron
-// route and static assets needs a valid signed session cookie.
+// Shared-password gate (SPEC 11). Every route except the login page, the public
+// page, the cron route and static assets needs a valid signed session cookie.
 
 const OPEN_PATHS = ["/login", "/api/watch/run"];
+
+// The public product page: static, with no session and no database access.
+// Verified-identity deployments are private, so they do not serve it.
+const PUBLIC_PAGE = "/welcome";
 
 // A path no route matches, so Next renders app/not-found.tsx with HTTP 404.
 const NOT_FOUND_PATH = "/_not-found-page";
@@ -70,7 +74,11 @@ function redirectTo(request: NextRequest, destination: URL) {
 export async function proxy(request: NextRequest) {
   if (authMode() === "oidc") return identityProxy(request);
   const { pathname, search } = request.nextUrl;
-  if (OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)))
+  if (
+    [...OPEN_PATHS, PUBLIC_PAGE].some(
+      (p) => pathname === p || pathname.startsWith(`${p}/`),
+    )
+  )
     return NextResponse.next();
 
   const gate = gateConfig();
@@ -117,6 +125,18 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // A first visit starts with what the product is. Anyone following a link to
+  // a specific page, or whose session has ended, goes straight to sign-in.
+  if (
+    pathname === "/" &&
+    !request.cookies.has(AUTH_COOKIE) &&
+    !request.headers.has("next-action")
+  ) {
+    const welcome = request.nextUrl.clone();
+    welcome.pathname = PUBLIC_PAGE;
+    return NextResponse.redirect(welcome);
+  }
+
   const login = request.nextUrl.clone();
   login.pathname = "/login";
   login.search = `?next=${encodeURIComponent(pathname + search)}`;
@@ -124,7 +144,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|robots.txt).*)",
+  ],
 };
 
 function safeDecode(value: string): string {
@@ -203,7 +225,8 @@ async function recordPathExists(pathname: string): Promise<boolean> {
  */
 async function identityProxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!isKnownAppPath(pathname)) return notFoundResponse(request);
+  if (!isKnownAppPath(pathname) || pathname === PUBLIC_PAGE)
+    return notFoundResponse(request);
   if (
     OIDC_OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   )
