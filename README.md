@@ -21,6 +21,25 @@ Vercel host redirects to this address (HTTP 308 verified on 25 October 2026).
 **Rules detect, the model explains, a validator checks the model, and a person
 decides.** The agent never approves, funds or changes anything.
 
+## Try the live demo
+
+1. Open https://creditdesk.roshanaryal.com and choose **Open the live demo**.
+2. Or open the [sign-in page](https://creditdesk.roshanaryal.com/login) and pick
+   a role under **Explore the demo**. No email address or password is needed,
+   and a session lasts one hour.
+
+| Role | Access | What to look at |
+| --- | --- | --- |
+| Credit analyst | Full workflow | Review flagged invoices and record decisions |
+| Employer / lender | View only | The lending workbench and portfolio |
+| Credit checker | View only | Cases and memo evidence |
+| Client / borrower | View only | One borrower's view of their facility |
+| Auditor | View only | Decision history and integrity evidence |
+
+The demo is shared, so decisions made by other visitors may be visible.
+**Reviewer access** on the same page needs the shared password, which is not
+published.
+
 ## Credit Desk 2.0
 
 > **Status: integrated synthetic prototype, not a production lending application.**
@@ -55,7 +74,7 @@ perspectives: **Employer / lender**, **Credit analyst**, **Credit checker**,
 **Client / borrower**, and **Auditor**. These are not verified identities or
 production RBAC. The client view shows one fixed synthetic borrower's summary;
 only the credit analyst perspective can record synthetic decisions.
-The optional public one-click accounts have the permissions of their perspective: the credit analyst can record synthetic decisions, incident notes, review-mode changes and rate-limited agent re-runs; the other four perspectives are read-only.
+The public one-click accounts have the permissions of their perspective: the credit analyst can record synthetic decisions, incident notes, review-mode changes and rate-limited agent re-runs; the other four perspectives are read-only.
 Signing out allows selecting a different perspective. For controls, limitations and review
 steps see [docs/review/demo-personas.md](docs/review/demo-personas.md).
 
@@ -142,7 +161,7 @@ flowchart LR
 | Checks | `lib/checks/` | Pure functions, thresholds in `config.ts` with `CONFIG_VERSION`; context built as of the submission date (ADR 0006) |
 | Watch | `lib/watch/` | Pure functions over the book as of a date; idempotent runner with incident lifecycle |
 | Agent | `lib/agent/` | OpenAI-compatible client (Groq by default), scoped tools, `submit_explanation` tool, citation validator, versioned prompts (ADR 0002, 0003) |
-| Trust | `lib/trust/` | Shadow-mode eligibility, kappa and Wilson intervals, canonical-JSON snapshots whose SHA-256 checksum also covers the previous snapshot's, so a rewrite breaks every later checksum; the chain head is not yet anchored outside the database ([#233](https://github.com/roshanaryal1/credit-desk/issues/233)) (ADR 0004, 0005, 0020) |
+| Trust | `lib/trust/` | Shadow-mode eligibility, kappa and Wilson intervals, canonical-JSON snapshots whose SHA-256 checksum also covers the previous snapshot's, so a rewrite breaks every later checksum; the chain head is not yet anchored outside the database ([#265](https://github.com/roshanaryal1/credit-desk/issues/265)) (ADR 0004, 0005, 0020) |
 | Data | `lib/db/`, `lib/seed/` | Drizzle schema with append-only triggers; deterministic 90-day generator with reference labels |
 | App | `app/`, `components/` | Next.js 16 App Router, Tailwind, shadcn/ui; password gate in `proxy.ts` |
 
