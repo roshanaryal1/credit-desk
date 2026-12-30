@@ -1,6 +1,6 @@
 # Credit Desk
 
-A prototype credit operations desk for invoice finance. Deterministic checks
+A credit operations desk for invoice finance. Deterministic checks
 flag risky invoices before funding, watch rules track the funded book, an LLM
 agent explains each flag and has to cite the records behind every claim, a
 validator checks citations and grounds numeric figures in the cited records,

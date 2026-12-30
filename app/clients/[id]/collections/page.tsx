@@ -58,7 +58,7 @@ async function CollectionsView({
         </h2>
         <p className="text-muted-foreground mt-2 text-sm">
           This view only describes dated synthetic receipts, credit notes and
-          receivables from this client. DSO is not available: the prototype has
+          receivables from this client. DSO is not available: Credit Desk has
           not verified complete credit-sales and opening receivables history.
           Settlement-day averages use only fully cash-paid invoices with no
           credits. No number or flag authorises funding.
