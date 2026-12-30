@@ -17,6 +17,7 @@ export const APP_PREFIXES = [
   "/queue",
   "/trust",
   "/watch",
+  "/welcome",
 ];
 
 /** Whether a path belongs to a top-level application route. */

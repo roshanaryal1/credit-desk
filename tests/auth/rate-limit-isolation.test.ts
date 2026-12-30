@@ -14,6 +14,7 @@ import { loginAction, quickDemoAction } from "@/app/login/actions";
 import { AUTH_COOKIE } from "@/lib/auth";
 import { createMemoryDb, type Db } from "@/lib/db/client";
 import * as t from "@/lib/db/schema";
+import { DEMO_PATH } from "@/lib/landing/story";
 import { LOGIN_COOKIE } from "@/lib/identity/tokens";
 import { hitsSince } from "@/lib/rate-limit";
 
@@ -203,6 +204,24 @@ it("limits one-click sign-in only at the used address", async () => {
   });
   mocks.address = OTHER_ADDRESS;
   await expect(quickDemoAction({}, form)).rejects.toThrow("redirect:/queue");
+});
+
+it("opens the requested page after one-click sign-in only if the role may see it", async () => {
+  vi.stubEnv("PUBLIC_DEMO_ENABLED", "1");
+  vi.stubEnv("CREDIT_DESK_DATA_CLASSIFICATION", "SYNTHETIC");
+  mocks.address = OTHER_ADDRESS;
+  const open = (persona: string, next?: string) => {
+    const form = new FormData();
+    form.set("persona", persona);
+    if (next !== undefined) form.set("next", next);
+    return expect(quickDemoAction({}, form)).rejects;
+  };
+  await open("ANALYST", DEMO_PATH).toThrow(`redirect:${DEMO_PATH}`);
+  await open("ANALYST").toThrow("redirect:/queue");
+  await open("CLIENT", DEMO_PATH).toThrow("redirect:/demo/client");
+  await open("ANALYST", "https://elsewhere.example/").toThrow(/^redirect:\/$/);
+  await open("ANALYST", "//elsewhere.example").toThrow(/^redirect:\/$/);
+  await open("ANALYST", `/${"a".repeat(500)}`).toThrow("redirect:/queue");
 });
 
 it("limits OIDC sign-in only at the used address", async () => {

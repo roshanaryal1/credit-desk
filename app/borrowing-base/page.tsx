@@ -9,7 +9,7 @@ import {
 } from "@/lib/credit/demo-worksheet";
 import { businessDate, money } from "@/lib/format";
 
-export const metadata = { title: "Borrowing-base demonstration" };
+export const metadata = { title: "Borrowing base" };
 
 export default function BorrowingBasePage({
   searchParams,
@@ -80,9 +80,9 @@ async function Worksheet({
   ];
   return (
     <div className="space-y-7">
-      <div className="border-status-flagged bg-status-flagged-bg rounded-sm border p-4">
+      <div className="notice p-4">
         <p className="text-status-flagged text-sm font-semibold">
-          Illustrative scenario — not drawable funding
+          Illustrative scenario, not drawable funding
         </p>
         <p className="text-status-flagged mt-1 text-xs leading-relaxed">
           These are hand-prepared synthetic invoice figures, not live client
@@ -92,8 +92,8 @@ async function Worksheet({
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-primary text-xs font-semibold tracking-widest uppercase">
-            Collateral analysis / Demo
+          <p className="text-primary text-xs font-medium">
+            Collateral analysis
           </p>
           <h2 className="mt-1 text-xl font-semibold tracking-tight">
             Availability reconciliation
@@ -102,7 +102,7 @@ async function Worksheet({
             As of {businessDate(WORKSHEET_DATE)} · Policy {r.policyVersion}
           </p>
         </div>
-        <nav aria-label="Synthetic drawdown scenario" className="flex gap-2">
+        <nav aria-label="Drawdown scenario" className="flex gap-2">
           <Link
             href="/borrowing-base"
             aria-current={scenario === "baseline" ? "page" : undefined}
@@ -133,10 +133,7 @@ async function Worksheet({
           { label: "Drawn", value: scenario === "baseline" ? 35000 : 2000 },
           { label: "Illustrative available", value: r.availableCents },
         ].map((x) => (
-          <div
-            key={x.label}
-            className="border-border bg-card rounded-sm border p-5"
-          >
+          <div key={x.label} className="surface p-5">
             <p className="text-muted-foreground text-xs">{x.label}</p>
             <p className="num mt-2 text-2xl font-semibold">{money(x.value)}</p>
           </div>
@@ -147,7 +144,7 @@ async function Worksheet({
           <h2 id="waterfall-heading" className="mb-3 text-base font-semibold">
             Eligibility waterfall
           </h2>
-          <dl className="border-border bg-card divide-border divide-y rounded-sm border">
+          <dl className="surface divide-border divide-y">
             {steps.map((x) => (
               <div
                 key={x.label}
@@ -165,7 +162,7 @@ async function Worksheet({
               </div>
             ))}
           </dl>
-          <div className="border-primary bg-accent mt-3 rounded-sm border p-5">
+          <div className="border-primary bg-accent mt-3 rounded-lg border p-5">
             <div className="flex items-end justify-between gap-3">
               <span className="text-sm font-semibold">
                 Available under illustration
@@ -194,7 +191,7 @@ async function Worksheet({
             role="region"
             aria-labelledby="treatment-heading"
             tabIndex={0}
-            className="border-border bg-card focus-visible:ring-ring overflow-x-auto rounded-sm border focus-visible:ring-2 focus-visible:outline-none"
+            className="surface focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
           >
             <table className="w-full min-w-[650px] text-sm">
               <caption className="sr-only">

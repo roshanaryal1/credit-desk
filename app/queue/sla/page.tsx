@@ -2,23 +2,31 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { Chip } from "@/components/chips";
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
-import { businessDate } from "@/lib/format";
+import { businessDate, words } from "@/lib/format";
 import { listDemoCases } from "@/lib/queries/demo-cases";
 import {
   syntheticCaseSlaQueue,
   SYNTHETIC_SLA_POLICY,
 } from "@/lib/workflow/case-sla";
 
-export const metadata = { title: "Synthetic case SLA" };
+export const metadata = { title: "Case due dates" };
+
+const STAGE_TONE: Record<string, "clear" | "flagged" | "high"> = {
+  BREACHED: "high",
+  CRITICAL: "high",
+  NONWORKING_DAY_GRACE: "flagged",
+  DUE_TODAY: "flagged",
+  ON_TRACK: "clear",
+};
 
 export default function CaseSlaPage() {
   return (
-    <Suspense
-      fallback={<Loading label="Calculating fictional case deadlines..." />}
-    >
+    <Suspense fallback={<Loading label="Loading case deadlines..." />}>
       <CaseSlaView />
     </Suspense>
   );
@@ -32,17 +40,12 @@ async function CaseSlaView() {
   const breached = rows.filter((row) => row.stage === "BREACHED").length;
   return (
     <div className="space-y-6">
-      <Link
-        href="/queue/cases"
-        className="text-primary text-sm underline underline-offset-4"
-      >
-        ← Fictional case workboard
-      </Link>
+      <BackLink href="/queue/cases">Case workboard</BackLink>
       <PageHeader
-        title="Fictional case due-date monitor"
-        description={`Date ${businessDate(DEMO_TODAY)} · read-only ${SYNTHETIC_SLA_POLICY.version}`}
+        title="Case due dates"
+        description={`Date ${businessDate(DEMO_TODAY)} · policy ${SYNTHETIC_SLA_POLICY.version}`}
       />
-      <section className="border-border bg-card rounded-sm border p-5">
+      <section className="surface p-5">
         <p className="font-semibold">Synthetic SLA demonstration only</p>
         <p className="text-muted-foreground mt-2 text-sm">
           Deadline stages use Monday–Friday calendar days and the fictional
@@ -57,10 +60,10 @@ async function CaseSlaView() {
           Staff identity and holiday approval require separate verification.
         </p>
       </section>
-      <section aria-label="Synthetic due-date pulse">
-        <dl className="border-border bg-card grid rounded-sm border sm:grid-cols-3">
+      <section aria-label="Due-date summary">
+        <dl className="surface grid sm:grid-cols-3">
           {[
-            ["Fictional cases", rows.length],
+            ["Cases", rows.length],
             ["Potential critical cases", critical],
             ["Potential breached cases", breached],
           ].map(([label, value]) => (
@@ -75,7 +78,7 @@ async function CaseSlaView() {
         <h2 id="case-sla-heading" className="mb-3 text-base font-semibold">
           Case due-date classifications
         </h2>
-        <ul className="border-border bg-card divide-border divide-y rounded-sm border">
+        <ul className="surface divide-border divide-y">
           {rows.map((row) => (
             <li
               key={row.caseId}
@@ -84,12 +87,14 @@ async function CaseSlaView() {
               <div>
                 <p className="text-sm font-semibold">{row.clientName}</p>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  {row.caseId} · {row.state.replaceAll("_", " ")}
+                  {row.caseId} · {words(row.state)}
                   {" · "}
-                  {row.priority} priority
+                  {words(row.priority)} priority
                 </p>
-                <p className="mt-2 text-sm font-semibold">
-                  {row.stage.replaceAll("_", " ")}
+                <p className="mt-2">
+                  <Chip tone={STAGE_TONE[row.stage] ?? "neutral"}>
+                    {words(row.stage)}
+                  </Chip>
                 </p>
                 <p className="text-muted-foreground mt-1 text-xs">
                   {row.businessDaysLate} counted weekdays after due date
@@ -97,15 +102,15 @@ async function CaseSlaView() {
                   {row.dueDate ? businessDate(row.dueDate) : "UNKNOWN"}
                 </p>
                 <p className="text-muted-foreground mt-1 text-xs">
-                  Synthetic owner: {row.ownerId ?? "unassigned"}
-                  {" · "}Calendar: {row.calendarEvidence}
+                  Owner: {row.ownerId ?? "unassigned"}
+                  {" · "}Calendar: {words(row.calendarEvidence).toLowerCase()}
                 </p>
               </div>
               <Link
                 href={"/clients/" + encodeURIComponent(row.clientId)}
-                className="text-primary focus-visible:ring-ring self-start rounded-sm border px-3 py-2 text-xs font-semibold focus-visible:ring-2"
+                className="btn-secondary self-start text-xs"
               >
-                View fictional client →
+                View client
               </Link>
             </li>
           ))}
@@ -118,9 +123,8 @@ async function CaseSlaView() {
         </ul>
       </section>
       <p className="text-muted-foreground text-xs">
-        Potential reminder IDs are computed but never dispatched. Durable,
-        exactly-once escalation, real business calendars, verified maker-checker
-        identities and deadlines remain outstanding under #105 and #109.
+        Potential reminder IDs are computed but never dispatched. Escalation
+        needs a business calendar and verified identities first.
       </p>
     </div>
   );

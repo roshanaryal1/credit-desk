@@ -1,4 +1,4 @@
-import type { DemoPersona } from "./demo-personas";
+import { DEMO_PERSONAS, type DemoPersona } from "./demo-personas";
 
 /**
  * Public demo accounts are sign-in shortcuts, not real identities.
@@ -11,6 +11,11 @@ export const PUBLIC_DEMO_ACCOUNT_EMAILS: Record<DemoPersona, string> = {
   CLIENT: "client@demo.creditdesk.example",
   AUDITOR: "auditor@demo.creditdesk.example",
 };
+
+/** The analyst name recorded for a one-click demo session. */
+export function publicDemoName(persona: DemoPersona): string {
+  return `Public ${DEMO_PERSONAS[persona].label} demo`;
+}
 
 export const PUBLIC_DEMO_TTL_SECONDS = 60 * 60;
 

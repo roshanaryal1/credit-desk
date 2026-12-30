@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
@@ -19,9 +20,7 @@ export default function ClientBorrowingBasePage({
   searchParams,
 }: PageProps<"/clients/[id]/borrowing-base">) {
   return (
-    <Suspense
-      fallback={<Loading label="Reconciling synthetic receivables..." />}
-    >
+    <Suspense fallback={<Loading label="Reconciling receivables..." />}>
       <Scenario params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -60,28 +59,20 @@ async function Scenario({
 
   return (
     <div className="space-y-7">
-      <Link
-        href={`/clients/${encodeURIComponent(id)}`}
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        ← Back to Client 360
-      </Link>
+      <BackLink href={`/clients/${encodeURIComponent(id)}`}>Client</BackLink>
       <Link
         href={`/clients/${encodeURIComponent(id)}/source-health`}
         className="text-primary text-sm underline underline-offset-4"
       >
-        Inspect source health and matched cash →
+        Inspect source health and matched cash
       </Link>
       <PageHeader
         title="Client collateral scenario"
-        description={`Synthetic ledger as of ${businessDate(result.asOfDate)} · No credit-policy approval or live source verification`}
+        description={`Ledger as of ${businessDate(result.asOfDate)} · No credit-policy approval or live source verification`}
       />
-      <div
-        role="note"
-        className="border-status-flagged bg-status-flagged-bg rounded-sm border p-5"
-      >
+      <div role="note" className="notice p-5">
         <p className="text-status-flagged text-sm font-semibold">
-          Illustrative calculation only — NOT drawable credit
+          Illustrative calculation only, not drawable credit
         </p>
         <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
           The amounts below are calculated from this client’s synthetic ledger
@@ -93,7 +84,7 @@ async function Scenario({
       </div>
 
       {result.status === "NO_SOURCE_RECORDS" || !result.report ? (
-        <section className="border-border bg-card rounded-sm border p-7">
+        <section className="surface p-7">
           <h2 className="text-base font-semibold">
             Source records unavailable
           </h2>
@@ -110,7 +101,7 @@ async function Scenario({
           >
             {[
               {
-                label: "Net synthetic receivables",
+                label: "Net receivables",
                 value: result.report.netReceivablesCents,
               },
               {
@@ -122,10 +113,7 @@ async function Scenario({
                 value: result.report.availableCents,
               },
             ].map((metric) => (
-              <div
-                key={metric.label}
-                className="border-border bg-card rounded-sm border p-5"
-              >
+              <div key={metric.label} className="surface p-5">
                 <p className="text-muted-foreground text-xs">{metric.label}</p>
                 <p className="num mt-2 text-2xl font-semibold">
                   {money(metric.value)}
@@ -133,10 +121,7 @@ async function Scenario({
               </div>
             ))}
           </section>
-          <section
-            aria-labelledby="comparison-heading"
-            className="border-border bg-card rounded-sm border p-5"
-          >
+          <section aria-labelledby="comparison-heading" className="surface p-5">
             <h2 id="comparison-heading" className="text-base font-semibold">
               Compare alternative assumptions
             </h2>
@@ -176,7 +161,7 @@ async function Scenario({
                         : undefined
                     }
                     defaultValue={rawField(key)}
-                    className="border-input bg-background focus-visible:ring-ring w-full rounded-sm border px-3 py-2 focus-visible:ring-2"
+                    className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 focus-visible:ring-2"
                     aria-invalid={
                       parsed.requested &&
                       !parsed.valid &&
@@ -187,10 +172,7 @@ async function Scenario({
                 </label>
               ))}
               <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                <button
-                  type="submit"
-                  className="bg-primary text-primary-foreground focus-visible:ring-ring rounded-sm px-4 py-2 text-sm font-semibold focus-visible:ring-2"
-                >
+                <button type="submit" className="btn-primary">
                   Compare
                 </button>
                 <Link
@@ -216,7 +198,7 @@ async function Scenario({
             {comparison && (
               <div className="mt-6 space-y-5">
                 <div
-                  className="border-border overflow-x-auto rounded-sm border"
+                  className="surface overflow-x-auto"
                   role="region"
                   tabIndex={0}
                   aria-label="Scenario waterfall comparison"
@@ -262,7 +244,7 @@ async function Scenario({
                   </table>
                 </div>
                 <div
-                  className="border-border overflow-x-auto rounded-sm border"
+                  className="surface overflow-x-auto"
                   role="region"
                   tabIndex={0}
                   aria-label="Per-invoice counterfactual deltas"
@@ -319,10 +301,7 @@ async function Scenario({
               </div>
             )}
           </section>
-          <section
-            aria-labelledby="scenario-waterfall"
-            className="border-border bg-card rounded-sm border p-5"
-          >
+          <section aria-labelledby="scenario-waterfall" className="surface p-5">
             <h2
               id="scenario-waterfall"
               className="mb-4 text-base font-semibold"
@@ -348,7 +327,7 @@ async function Scenario({
                   value: -result.report.concentrationExcessCents,
                 },
                 {
-                  label: "Eligible synthetic collateral",
+                  label: "Eligible collateral",
                   value: result.report.eligibleCollateralCents,
                 },
                 {
@@ -400,12 +379,11 @@ async function Scenario({
               role="region"
               aria-labelledby="receivable-sources"
               tabIndex={0}
-              className="border-border bg-card focus-visible:ring-ring overflow-x-auto rounded-sm border focus-visible:ring-2 focus-visible:outline-none"
+              className="surface focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
             >
               <table className="w-full min-w-[680px] text-sm">
                 <caption className="sr-only">
-                  Synthetic ledger invoice-level eligibility, deductions and
-                  scenario advances
+                  Invoice-level eligibility, deductions and scenario advances
                 </caption>
                 <thead className="text-muted-foreground border-b text-xs">
                   <tr>

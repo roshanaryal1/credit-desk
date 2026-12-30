@@ -1,5 +1,6 @@
 "use client";
 
+import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 const subscribe = (cb: () => void) => {
@@ -31,8 +32,13 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-pressed={dark}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring rounded-md px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+      className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >
+      {dark ? (
+        <Sun size={17} strokeWidth={1.75} aria-hidden="true" />
+      ) : (
+        <Moon size={17} strokeWidth={1.75} aria-hidden="true" />
+      )}
       {dark ? "Light theme" : "Dark theme"}
     </button>
   );

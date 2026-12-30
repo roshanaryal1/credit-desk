@@ -50,7 +50,7 @@ async function Users() {
       >
         <ul className="flex flex-col gap-4">
           {users.map((user) => (
-            <li key={user.id} className="bg-card rounded-md border p-4">
+            <li key={user.id} className="surface p-4">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <p className="font-medium">{user.displayName}</p>

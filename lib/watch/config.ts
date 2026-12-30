@@ -1,4 +1,6 @@
 // Watch rule thresholds (SPEC 7). Versioned with the check config.
+import { words } from "@/lib/format";
+
 export { CONFIG_VERSION } from "@/lib/checks/config";
 
 export const WATCH_CONFIG = {
@@ -40,3 +42,8 @@ export const WATCH_LABELS: Record<WatchRuleId, string> = {
   CONCENTRATION_CREEP: "Debtor concentration rising",
   FACILITY_UTILISATION: "Facility nearly full",
 };
+
+/** Plain-language rule name; an unknown rule falls back to its code. */
+export function watchLabel(ruleId: string): string {
+  return (WATCH_LABELS as Record<string, string>)[ruleId] ?? words(ruleId);
+}

@@ -10,8 +10,6 @@ first decision on a flagged invoice with a validated explanation, made in a
 session with no recorded exposure to that invoice's agent output before the
 decision. It also replays the record saved with each decision.
 
-> Prototype for discussion. All data is synthetic.
-
 **Canonical demo URL:** https://creditdesk.roshanaryal.com. This is a synthetic
 demonstration with signed demo sessions, not a live lending platform. The legacy
 Vercel host redirects to this address (HTTP 308 verified on 25 October 2026).
@@ -74,8 +72,7 @@ For implementation provenance, dependency order, known gaps and the
 one-pass review checklist, see
 [`docs/review/integrated-acceptance.md`](docs/review/integrated-acceptance.md)
 and [the latest release verification](docs/review/2026-10-26-followups.md),
-plus GitHub issues #99 and #135. The original v1 screenshots below remain
-historic examples and are not the full v2 visual acceptance evidence.
+plus GitHub issues #99 and #135.
 
 ## Contents
 
@@ -91,12 +88,14 @@ historic examples and are not the full v2 visual acceptance evidence.
 
 | | |
 | --- | --- |
+| ![Public page](docs/screenshots/public-page.png) | ![Review queue](docs/screenshots/queue.png) |
+| Public page: one invoice followed from submission to decision | Review queue: what needs a person next |
 | ![Overview](docs/screenshots/overview.png) | ![Batch in shadow mode](docs/screenshots/batch-shadow.png) |
 | Overview: facility use, waiting batches, open incidents, agreement | Invoice Check in shadow mode: the agent's view is withheld until the analyst decides |
 | ![Explanation revealed](docs/screenshots/invoice-revealed.png) | ![Replay](docs/screenshots/replay.png) |
 | After the decision: the explanation with numbered evidence, and whether the analyst agreed | Replay from the frozen snapshot, with checksum and chain status |
 | ![Trust Panel](docs/screenshots/trust-agreement.png) | ![Portfolio Watch](docs/screenshots/watch.png) |
-| Agreement, kappa, confusion matrix and disagreements (simulated cohort) | Portfolio Watch with an explained High incident |
+| Trust Panel: how often the first decision agrees with the agent, with live and simulated decisions kept apart | Portfolio Watch: 90 days of incidents on the funded book |
 
 ## What it does
 

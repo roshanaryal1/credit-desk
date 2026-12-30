@@ -2,12 +2,12 @@
 export const DEMO_PERSONAS = {
   EMPLOYER: {
     label: "Employer / lender",
-    description: "Explore the full synthetic lending workbench and portfolio.",
+    description: "Explore the full lending workbench and portfolio.",
     home: "/",
   },
   ANALYST: {
     label: "Credit analyst",
-    description: "Review flagged invoices and record sandbox decisions.",
+    description: "Review flagged invoices and record decisions.",
     home: "/queue",
   },
   CHECKER: {
@@ -17,12 +17,12 @@ export const DEMO_PERSONAS = {
   },
   CLIENT: {
     label: "Client / borrower",
-    description: "See a fictional borrower's limited relationship snapshot.",
+    description: "See one borrower's view of their facility.",
     home: "/demo/client",
   },
   AUDITOR: {
     label: "Auditor",
-    description: "Review synthetic decision history and integrity evidence.",
+    description: "Review decision history and integrity evidence.",
     home: "/audit",
   },
 } as const;

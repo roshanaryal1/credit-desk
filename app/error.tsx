@@ -20,7 +20,10 @@ export default function ErrorPage({
       className="flex flex-col gap-3 py-12"
       aria-labelledby="error-title"
     >
-      <h1 id="error-title" className="text-2xl font-semibold tracking-tight">
+      <h1
+        id="error-title"
+        className="text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]"
+      >
         Something went wrong
       </h1>
       <p className="text-muted-foreground max-w-prose">

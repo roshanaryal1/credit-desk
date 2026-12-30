@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
@@ -18,9 +18,7 @@ export default function ClientSourceHealthPage({
   params,
 }: PageProps<"/clients/[id]/source-health">) {
   return (
-    <Suspense
-      fallback={<Loading label="Checking synthetic source evidence..." />}
-    >
+    <Suspense fallback={<Loading label="Loading source evidence..." />}>
       <SourceView params={params} />
     </Suspense>
   );
@@ -41,23 +39,14 @@ async function SourceView({ params }: { params: Promise<{ id: string }> }) {
   if (!data) notFound();
   return (
     <div className="space-y-7">
-      <Link
-        href={`/clients/${encodeURIComponent(id)}`}
-        className="text-primary text-sm underline underline-offset-4"
-      >
-        ← Client 360
-      </Link>
+      <BackLink href={`/clients/${encodeURIComponent(id)}`}>Client</BackLink>
       <PageHeader
         title="Accounting and bank source health"
-        description={`${data.client.name} · synthetic business date ${businessDate(data.asOf)}`}
+        description={`${data.client.name} · as of ${businessDate(data.asOf)}`}
       />
-      <div
-        role="note"
-        className="border-status-flagged bg-status-flagged-bg rounded-sm border p-5"
-      >
+      <div role="note" className="notice p-5">
         <p className="text-status-flagged text-sm font-semibold">
-          Synthetic source reconciliation: not verified live cash or drawable
-          funding
+          Source reconciliation: not verified live cash or drawable funding
         </p>
         <p className="text-muted-foreground mt-2 text-sm">
           Journal checkpoints describe fictional ingestion health. The legacy
@@ -72,10 +61,7 @@ async function SourceView({ params }: { params: Promise<{ id: string }> }) {
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {data.sourceHealth.map((source) => (
-            <article
-              key={source.id}
-              className="border-border bg-card rounded-sm border p-4 text-sm"
-            >
+            <article key={source.id} className="surface p-4 text-sm">
               <h3 className="font-semibold">{source.kind}</h3>
               <p className="text-muted-foreground mt-1">
                 Connection: {source.connectionId}
@@ -103,9 +89,9 @@ async function SourceView({ params }: { params: Promise<{ id: string }> }) {
           id="cash-reconciliation-title"
           className="mb-3 text-base font-semibold"
         >
-          Allocated and unmatched synthetic cash
+          Allocated and unmatched cash
         </h2>
-        <dl className="border-border bg-card grid rounded-sm border sm:grid-cols-3">
+        <dl className="surface grid sm:grid-cols-3">
           {[
             ["Bank receipt total", data.bankTotalCents],
             ["Linked ledger allocation", data.allocatedCents],
@@ -130,9 +116,9 @@ async function SourceView({ params }: { params: Promise<{ id: string }> }) {
         </p>
         <div
           role="region"
-          aria-label="Synthetic bank matching evidence"
+          aria-label="Bank matching evidence"
           tabIndex={0}
-          className="border-border bg-card focus-visible:ring-ring mt-4 overflow-x-auto rounded-sm border focus-visible:ring-2"
+          className="surface focus-visible:ring-ring mt-4 overflow-x-auto focus-visible:ring-2"
         >
           <table className="w-full min-w-[680px] text-sm">
             <thead className="text-muted-foreground border-b text-left">

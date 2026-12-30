@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Chip, DecisionChip, RecommendationChip } from "@/components/chips";
 import { Loading, PageHeader, Section } from "@/components/page";
+import { Segmented } from "@/components/segmented";
 import { TrustTabs } from "@/components/trust-tabs";
 import { WeeklyChart } from "@/components/weekly-chart";
 import { checkLabel } from "@/lib/checks/labels";
@@ -78,23 +79,14 @@ async function Agreement({
         <CohortFigure label="Simulated history" report={simulated} simulated />
       </dl>
 
-      <nav aria-label="Cohort" className="flex flex-wrap gap-2">
-        {COHORTS.map((c) => (
-          <Link
-            key={c.key}
-            href={`/trust?cohort=${c.key}`}
-            aria-current={c.key === cohort ? "page" : undefined}
-            className={cn(
-              "focus-visible:ring-ring rounded-md border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none",
-              c.key === cohort
-                ? "border-primary bg-accent font-medium"
-                : "hover:bg-accent/60",
-            )}
-          >
-            {c.label}
-          </Link>
-        ))}
-      </nav>
+      <Segmented
+        label="Cohort"
+        items={COHORTS.map((c) => ({
+          href: `/trust?cohort=${c.key}`,
+          label: c.label,
+          current: c.key === cohort,
+        }))}
+      />
 
       {cohort !== "live" ? (
         <p className="bg-status-flagged-bg text-status-flagged rounded-md px-3 py-2 text-sm">
@@ -105,7 +97,7 @@ async function Agreement({
       ) : null}
 
       {report.eligible === 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="surface text-muted-foreground p-12 text-center text-sm">
           No eligible decisions in this cohort yet. Make a decision in shadow
           mode on a flagged invoice and it appears here.
         </p>
@@ -115,7 +107,7 @@ async function Agreement({
             title="By check"
             description="An invoice counts toward every check that fired on it, so these groups overlap."
           >
-            <ul className="bg-card divide-y rounded-md border text-sm">
+            <ul className="surface divide-y text-sm">
               {Object.entries(report.byCheck).map(([check, rate]) => (
                 <li key={check} className="px-4 py-2.5">
                   {checkSummaryLine(
@@ -133,7 +125,7 @@ async function Agreement({
               title="Agent suggestion against analyst decision"
               description="Rows are what the agent suggested; columns are what the analyst decided."
             >
-              <table className="bg-card w-full rounded-md border text-sm">
+              <table className="surface w-full text-sm">
                 <thead className="text-muted-foreground border-b">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-left font-medium">
@@ -187,7 +179,7 @@ async function Agreement({
             </Section>
 
             <Section title="By risk level">
-              <ul className="bg-card divide-y rounded-md border text-sm">
+              <ul className="surface divide-y text-sm">
                 {Object.entries(report.byRisk).map(([risk, rate]) => (
                   <li
                     key={risk}
@@ -226,7 +218,7 @@ async function Agreement({
                 None in this cohort.
               </p>
             ) : (
-              <ul className="bg-card divide-y rounded-md border text-sm">
+              <ul className="surface divide-y text-sm">
                 {report.disagreements.slice(0, 25).map((d) => (
                   <li
                     key={d.decisionId}
@@ -265,7 +257,7 @@ function CohortFigure({
 }) {
   const excluded = Object.entries(report.excluded).filter(([, n]) => n > 0);
   return (
-    <div className="bg-card rounded-md border p-4">
+    <div className="surface p-4">
       <dt className="text-muted-foreground flex items-center gap-2 text-sm">
         {label} {simulated ? <Chip tone="neutral">Simulated</Chip> : null}
       </dt>

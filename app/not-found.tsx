@@ -6,7 +6,10 @@ export const metadata: Metadata = { title: "Not found" };
 export default function NotFound() {
   return (
     <section className="flex flex-col gap-3 py-12" aria-labelledby="nf-title">
-      <h1 id="nf-title" className="text-2xl font-semibold tracking-tight">
+      <h1
+        id="nf-title"
+        className="text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]"
+      >
         Page not found
       </h1>
       <p className="text-muted-foreground max-w-prose">

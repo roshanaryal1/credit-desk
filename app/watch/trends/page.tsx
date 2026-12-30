@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { getDb } from "@/lib/db/client";
 import { DEMO_TODAY } from "@/lib/demo";
@@ -12,9 +13,7 @@ export const metadata = { title: "Portfolio risk trends · Credit Desk" };
 
 export default function RiskTrendsPage() {
   return (
-    <Suspense
-      fallback={<Loading label="Calculating synthetic watch trends..." />}
-    >
+    <Suspense fallback={<Loading label="Loading watch trends..." />}>
       <TrendView />
     </Suspense>
   );
@@ -25,20 +24,12 @@ async function TrendView() {
   const trends = await getWatchTrends(await getDb(), DEMO_TODAY);
   return (
     <>
-      <Link
-        href="/watch"
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        ← Portfolio Watch
-      </Link>
+      <BackLink href="/watch">Portfolio Watch</BackLink>
       <PageHeader
         title="Risk incident trends"
-        description={
-          "Descriptive synthetic detection counts · as of " +
-          businessDate(trends.asOf)
-        }
+        description={"Detection counts as of " + businessDate(trends.asOf)}
       />
-      <div className="border-border bg-card rounded-sm border p-5">
+      <div className="surface p-5">
         <p className="text-sm font-semibold">What these figures mean</p>
         <p className="text-muted-foreground mt-2 text-sm">
           These are actual recorded synthetic incident detections and dated
@@ -47,7 +38,7 @@ async function TrendView() {
           implied. Latest actions after the selected business date are excluded.
         </p>
       </div>
-      <dl className="border-border bg-card grid rounded-sm border sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="surface grid sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "Incidents detected", value: String(trends.incidentsTotal) },
           { label: "Unresolved as of date", value: String(trends.unresolved) },
@@ -64,16 +55,12 @@ async function TrendView() {
         ))}
       </dl>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section
-          aria-labelledby="trend-history-title"
-          className="border-border bg-card rounded-sm border p-5"
-        >
+        <section aria-labelledby="trend-history-title" className="surface p-5">
           <h2 id="trend-history-title" className="font-semibold">
             New detections by business day
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Most recent fourteen synthetic business dates, including zero-count
-            days.
+            Most recent fourteen business dates, including zero-count days.
           </p>
           <table className="mt-4 w-full text-sm">
             <caption className="sr-only">
@@ -112,7 +99,7 @@ async function TrendView() {
         </section>
         <section
           aria-labelledby="trend-resolution-title"
-          className="border-border bg-card rounded-sm border p-5"
+          className="surface p-5"
         >
           <h2 id="trend-resolution-title" className="font-semibold">
             Resolution and movement
@@ -151,7 +138,7 @@ async function TrendView() {
             className="text-primary mt-6 inline-block text-sm underline-offset-4 hover:underline"
             href="/watch"
           >
-            Examine individual incident evidence →
+            Examine individual incident evidence
           </Link>
         </section>
       </div>

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BackLink } from "@/components/back-link";
 import { Loading, PageHeader } from "@/components/page";
 import { DEMO_TODAY } from "@/lib/demo";
 import { getDb } from "@/lib/db/client";
@@ -45,21 +45,14 @@ async function CollectionsView({
 
   return (
     <>
-      <Link
-        href={"/clients/" + encodeURIComponent(id)}
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        ← Relationship dossier
-      </Link>
+      <BackLink href={"/clients/" + encodeURIComponent(id)}>Client</BackLink>
       <PageHeader
         title="Collections insights"
         description={
-          dossier.client.name +
-          " · synthetic ledger / business as of " +
-          businessDate(ageing.asOf)
+          dossier.client.name + " · ledger as of " + businessDate(ageing.asOf)
         }
       />
-      <div className="border-border bg-card rounded-sm border p-5">
+      <div className="surface p-5">
         <h2 className="text-sm font-semibold">
           Data confidence and interpretation
         </h2>
@@ -83,16 +76,13 @@ async function CollectionsView({
           borrowing availability, or verified real-world DSO.
         </p>
         {pulse.status === "INSUFFICIENT_SOURCE_RECORDS" ? (
-          <p
-            className="border-border bg-card rounded-sm border p-5 text-sm"
-            role="status"
-          >
+          <p className="surface p-5 text-sm" role="status">
             No dated ledger evidence exists for a portfolio pulse. Monetary
             movements and concentration are UNKNOWN rather than verified zero.
           </p>
         ) : (
           <>
-            <dl className="border-border bg-card grid rounded-sm border sm:grid-cols-3">
+            <dl className="surface grid sm:grid-cols-3">
               {[
                 ["Overdue receivables", pulse.overdueNowCents],
                 [
@@ -118,10 +108,8 @@ async function CollectionsView({
                 </div>
               ))}
             </dl>
-            <div className="border-border bg-card mt-4 rounded-sm border p-5">
-              <h3 className="text-sm font-semibold">
-                Largest synthetic debtor exposure
-              </h3>
+            <div className="surface mt-4 p-5">
+              <h3 className="text-sm font-semibold">Largest debtor exposure</h3>
               <p className="mt-2 text-sm">
                 {pulse.largestDebtor?.name ?? "Insufficient evidence"}
                 {" · "}
@@ -170,7 +158,7 @@ async function CollectionsView({
           role="region"
           aria-labelledby="collections-table-title"
           tabIndex={0}
-          className="border-border bg-card focus-visible:ring-ring overflow-x-auto rounded-sm border focus-visible:ring-2 focus-visible:outline-none"
+          className="surface focus-visible:ring-ring overflow-x-auto focus-visible:ring-2 focus-visible:outline-none"
         >
           <table className="w-full min-w-[900px] text-sm">
             <caption className="sr-only">

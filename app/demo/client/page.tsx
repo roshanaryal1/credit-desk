@@ -12,11 +12,11 @@ import { getClientReceivablesAgeing } from "@/lib/queries/client-ageing";
 import { currentDemoPersona } from "@/lib/demo-session";
 import { notFound } from "next/navigation";
 
-export const metadata = { title: "Borrower demo" };
+export const metadata = { title: "My facility" };
 
 export default function ClientDemoPage() {
   return (
-    <Suspense fallback={<Loading label="Loading synthetic borrower view..." />}>
+    <Suspense fallback={<Loading label="Loading your facility..." />}>
       <BorrowerView />
     </Suspense>
   );
@@ -45,15 +45,10 @@ async function BorrowerView() {
     <>
       <PageHeader
         title={dossier.client.name}
-        description={
-          "Client perspective · fictional relationship as of " +
-          businessDate(DEMO_TODAY)
-        }
+        description={"Facility position as of " + businessDate(DEMO_TODAY)}
       />
-      <section className="border-border bg-card rounded-sm border p-6">
-        <h2 className="text-base font-semibold">
-          Your synthetic facility snapshot
-        </h2>
+      <section className="surface p-6">
+        <h2 className="text-base font-semibold">Facility snapshot</h2>
         <dl className="mt-5 grid gap-5 sm:grid-cols-3">
           {[
             {
@@ -80,7 +75,7 @@ async function BorrowerView() {
           application, disbursement or actual customer account is connected.
         </p>
       </section>
-      <section className="border-border bg-card rounded-sm border p-6">
+      <section className="surface p-6">
         <h2 className="text-base font-semibold">Receivables overview</h2>
         <dl className="mt-4 grid gap-5 sm:grid-cols-3">
           {[
@@ -98,22 +93,20 @@ async function BorrowerView() {
           ))}
         </dl>
         <p className="text-muted-foreground mt-4 text-xs">
-          Based on synthetic ledger examples with estimated contract dates. No
-          confidential records, lending decisions, staff audit logs or other
-          client portfolios are shown in this role.
+          Based on ledger records with estimated contract dates. No confidential
+          records, lending decisions, staff audit logs or other client
+          portfolios are shown in this role.
         </p>
       </section>
-      <section className="border-border bg-card rounded-sm border p-6">
-        <h2 className="text-base font-semibold">
-          Outstanding fictional evidence
-        </h2>
+      <section className="surface p-6">
+        <h2 className="text-base font-semibold">Outstanding evidence</h2>
         <p className="text-muted-foreground mt-2 text-xs">
           Only the configured fictional borrower’s checklist appears here.
           Statuses are seeded metadata, not document verification or consent.
         </p>
         <ul className="mt-4 space-y-2 text-sm">
           {checklist.map((item) => (
-            <li className="border-border rounded-sm border p-3" key={item.id}>
+            <li className="border-border rounded-lg border p-3" key={item.id}>
               <span className="font-semibold">{item.label}</span>
               <span className="text-muted-foreground block text-xs">
                 {item.state} · {item.dueState} · Due:{" "}

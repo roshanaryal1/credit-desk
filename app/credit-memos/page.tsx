@@ -13,11 +13,9 @@ export default function CreditMemosPage() {
     <>
       <PageHeader
         title="Credit assessment drafts"
-        description="Review verifiable synthetic facility facts before preparing a formal credit recommendation."
+        description="Verifiable facility facts for preparing a formal credit recommendation."
       />
-      <Suspense
-        fallback={<Loading label="Loading synthetic relationships..." />}
-      >
+      <Suspense fallback={<Loading label="Loading drafts..." />}>
         <DraftDirectory />
       </Suspense>
     </>
@@ -29,19 +27,16 @@ async function DraftDirectory() {
   const clients = await listClients();
   return (
     <div className="space-y-5">
-      <div className="border-border bg-card rounded-sm border p-5">
-        <p className="text-primary text-xs font-semibold tracking-wide uppercase">
-          Draft preparation / Assurance
-        </p>
+      <div className="surface p-5">
+        <p className="text-primary text-xs font-medium">Draft preparation</p>
         <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-          These records are demonstration-only. Drafts contain only
-          source-linked amounts. Missing underwriting facts are left incomplete
-          instead of generated, and no memo is approved or sent from this
-          screen.
+          Drafts contain only source-linked amounts. Missing underwriting facts
+          are left incomplete instead of generated, and no memo is approved or
+          sent from this screen.
         </p>
       </div>
-      <section aria-label="Synthetic clients with draft memo previews">
-        <ul className="border-border bg-card divide-border divide-y rounded-sm border">
+      <section aria-label="Clients with draft memos">
+        <ul className="surface divide-border divide-y">
           {clients.map((client) => (
             <li key={client.id}>
               <Link
@@ -53,7 +48,7 @@ async function DraftDirectory() {
                     {client.name}
                   </span>
                   <span className="text-muted-foreground mt-1 block text-xs">
-                    Synthetic facility · Analyst review required
+                    Analyst review required
                   </span>
                 </span>
                 <span className="text-right">
@@ -61,7 +56,7 @@ async function DraftDirectory() {
                     {money(client.facilityLimitCents)}
                   </span>
                   <span className="text-primary mt-1 block text-xs font-medium">
-                    Open draft →
+                    Open draft
                   </span>
                 </span>
               </Link>
@@ -69,7 +64,7 @@ async function DraftDirectory() {
           ))}
         </ul>
         {clients.length === 0 && (
-          <p className="text-muted-foreground border-border rounded-sm border p-8 text-sm">
+          <p className="text-muted-foreground border-border rounded-lg border p-8 text-sm">
             No seeded client records are available.
           </p>
         )}

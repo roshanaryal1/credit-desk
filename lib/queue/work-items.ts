@@ -1,3 +1,5 @@
+import { watchLabel } from "@/lib/watch/config";
+
 export interface BatchWork {
   id: string;
   status: string;
@@ -75,7 +77,7 @@ export function workItems(
       amountLabel: null,
       href: `/watch?asOf=${asOf}&incident=${encodeURIComponent(x.id)}`,
       nextStep: "Examine incident evidence",
-      description: x.ruleId.replaceAll("_", " ").toLowerCase(),
+      description: watchLabel(x.ruleId),
     }));
   return [...invoice, ...risk].sort(
     (a, b) =>

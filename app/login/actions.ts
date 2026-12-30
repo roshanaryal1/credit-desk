@@ -16,10 +16,15 @@ import {
   DEMO_PERSONA_KEYS,
   DEMO_PERSONAS,
   demoRouteAllowed,
+  type DemoPersona,
 } from "@/lib/demo-personas";
 import { MODE_COOKIE } from "@/lib/session";
 import { parseDemoPersona } from "@/lib/demo-personas";
-import { publicDemoEnabled, PUBLIC_DEMO_TTL_SECONDS } from "@/lib/public-demo";
+import {
+  publicDemoEnabled,
+  publicDemoName,
+  PUBLIC_DEMO_TTL_SECONDS,
+} from "@/lib/public-demo";
 import { takeAll } from "@/lib/rate-limit";
 import { clientIp, safeNext } from "@/lib/request";
 import { authMode, oidcConfig } from "@/lib/identity/config";
@@ -97,13 +102,16 @@ export async function loginAction(
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
-  const requested = safeNext(parsed.data.next);
+  redirect(destinationFor(parsed.data.persona, parsed.data.next));
+}
+
+/** The requested same-site page if this persona may open it, else its home. */
+function destinationFor(persona: DemoPersona, next: string | undefined) {
+  const requested = safeNext(next);
   const path = new URL(requested, "https://demo.invalid").pathname;
-  redirect(
-    demoRouteAllowed(parsed.data.persona, path)
-      ? requested
-      : DEMO_PERSONAS[parsed.data.persona].home,
-  );
+  return demoRouteAllowed(persona, path)
+    ? requested
+    : DEMO_PERSONAS[persona].home;
 }
 
 /**
@@ -135,7 +143,7 @@ export async function quickDemoAction(
   const token = await signSession(
     {
       sid: crypto.randomUUID(),
-      name: "Public " + DEMO_PERSONAS[persona].label + " demo",
+      name: publicDemoName(persona),
       persona,
       publicDemo: true,
       publicWrites: true,
@@ -152,7 +160,12 @@ export async function quickDemoAction(
     path: "/",
     maxAge: PUBLIC_DEMO_TTL_SECONDS,
   });
-  redirect(DEMO_PERSONAS[persona].home);
+  const next = form.get("next");
+  redirect(
+    typeof next === "string" && next.length <= 500
+      ? destinationFor(persona, next)
+      : DEMO_PERSONAS[persona].home,
+  );
 }
 
 /**

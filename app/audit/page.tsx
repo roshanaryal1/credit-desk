@@ -46,7 +46,7 @@ async function AuditTable({
   const { events, next } = await listAuditEvents(before);
   if (events.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm">
+      <p className="surface text-muted-foreground p-12 text-center text-sm">
         Nothing recorded yet. Decisions on invoices and actions on incidents
         appear here.
       </p>
@@ -54,7 +54,7 @@ async function AuditTable({
   }
   return (
     <>
-      <div className="bg-card overflow-x-auto rounded-md border">
+      <div className="surface overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">Audit events</caption>
           <thead className="text-muted-foreground border-b text-left">
